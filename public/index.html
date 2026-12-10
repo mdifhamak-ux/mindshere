@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    name="description"
+    content="MindSphere AI — Understand your mind, measure your stress, track your daily mood, and chat with a supportive AI wellness companion."
+  />
+  <title>MindSphere AI — Mental Wellness &amp; Stress Companion</title>
+
+  <!-- Google Fonts: Nunito & Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Chart.js for Mood & Stress Trends -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+    defer
+  ></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Sticky Navigation Bar -->
+  <header class="site-header">
+    <nav class="navbar container" aria-label="Primary navigation">
+      <a href="#home" class="brand" data-nav="home">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <circle cx="18" cy="18" r="16" fill="url(#msGrad)" opacity="0.22" />
+            <circle cx="18" cy="18" r="11" stroke="url(#msGrad)" stroke-width="2.5" />
+            <path
+              d="M12.5 19.2c1.6-2.8 3.6-4.2 5.5-4.2s3.9 1.4 5.5 4.2"
+              stroke="url(#msGrad)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+            <circle cx="18" cy="12.5" r="1.8" fill="url(#msGrad)" />
+            <defs>
+              <linearGradient id="msGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#5E9AC6" />
+                <stop offset="0.5" stop-color="#8A7BC8" />
+                <stop offset="1" stop-color="#47A78B" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-name">MindSphere <span class="brand-ai">AI</span></span>
+      </a>
+
+      <!-- Mobile Menu Toggle -->
+      <button
+        type="button"
+        id="mobile-menu-toggle"
+        class="mobile-menu-toggle"
+        aria-expanded="false"
+        aria-controls="nav-menu"
+        aria-label="Toggle navigation menu"
+      >
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+      </button>
+
+      <!-- Navigation Links + Controls -->
+      <div id="nav-menu" class="nav-menu">
+        <ul class="nav-links">
+          <li><a href="#home" class="nav-link active" data-nav="home" aria-current="page">Home</a></li>
+          <li><a href="#stress" class="nav-link" data-nav="stress">Stress Check</a></li>
+          <li><a href="#mood" class="nav-link" data-nav="mood">Mood Tracker</a></li>
+          <li><a href="#chat" class="nav-link" data-nav="chat">AI Chat</a></li>
+          <li><a href="#about" class="nav-link" data-nav="about">About Us</a></li>
+        </ul>
+
+        <div class="nav-actions">
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-toggle"
+            aria-label="Switch to dark mode"
+            title="Toggle light/dark mode"
+          >
+            <span id="theme-icon" aria-hidden="true">🌙</span>
+          </button>
+
+          <div id="user-pill" class="user-pill hidden" aria-live="polite">
+            <span id="user-avatar" class="user-avatar" aria-hidden="true">U</span>
+            <span id="user-display-name" class="user-name">User</span>
+          </div>
+
+          <button type="button" id="auth-nav-btn" class="btn btn-primary btn-sm">
+            Login
+          </button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Single-Page App Content -->
+  <main id="main-content" class="main-content">
+
+    <!-- ==================== 1. HOME SECTION ==================== -->
+    <section id="view-home" class="view-section active" aria-labelledby="hero-title">
+      <div class="container">
+        <div class="hero-card">
+          <div class="hero-content">
+            <span class="pill-badge">Your Private Mental Wellness Space</span>
+            <h1 id="hero-title" class="hero-title">
+              Understand your mind. <br />
+              <span class="gradient-text">Manage your stress.</span>
+            </h1>
+            <p class="hero-subtitle">
+              Take a science-backed stress check, log your daily emotions, visualize your
+              well-being trends, and talk anytime with a gentle, non-judgmental AI companion.
+            </p>
+            <div class="hero-cta">
+              <button type="button" id="get-started-btn" class="btn btn-primary btn-lg">
+                Get Started
+              </button>
+              <button type="button" class="btn btn-soft btn-lg" data-nav-btn="chat">
+                Talk to MindSphere AI
+              </button>
+            </div>
+            <p class="privacy-note">
+              <span aria-hidden="true">🔒</span> Privacy-first: Your entries are stored per account and never shared.
+            </p>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="breathing-orb-wrap">
+              <div class="breathing-ring ring-outer"></div>
+              <div class="breathing-ring ring-middle"></div>
+              <div class="breathing-orb">
+                <span class="orb-text">Breathe</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Cards -->
+        <div class="section-heading-row">
+          <h2 class="section-title">Everything you need for calmer days</h2>
+          <p class="section-subtitle">Three simple tools designed to help you pause, reflect, and feel supported.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card card-blue">
+            <div class="feature-icon" aria-hidden="true">🧭</div>
+            <h3>Stress Check</h3>
+            <p>
+              Answer 10 quick questions based on the Perceived Stress Scale (PSS-10) to
+              understand your current stress level and get tailored calming tips.
+            </p>
+            <button type="button" class="card-link-btn" data-nav-btn="stress">
+              Start Stress Check →
+            </button>
+          </article>
+
+          <article class="feature-card card-lavender">
+            <div class="feature-icon" aria-hidden="true">🌤️</div>
+            <h3>Mood Tracker</h3>
+            <p>
+              Check in with how you feel each day using expressive moods and notes, then
+              spot 7-day and 30-day patterns with clear visual charts.
+            </p>
+            <button type="button" class="card-link-btn" data-nav-btn="mood">
+              Track Your Mood →
+            </button>
+          </article>
+
+          <article class="feature-card card-mint">
+            <div class="feature-icon" aria-hidden="true">💬</div>
+            <h3>AI Companion</h3>
+            <p>
+              Chat with MindSphere AI whenever you need someone to listen. It gently adapts
+              to your latest stress score and mood for thoughtful guidance.
+            </p>
+            <button type="button" class="card-link-btn" data-nav-btn="chat">
+              Open AI Chat →
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. STRESS CHECK SECTION ==================== -->
+    <section id="view-stress" class="view-section hidden" aria-labelledby="stress-heading">
+      <div class="container narrow-container">
+        <div class="section-header">
+          <span class="pill-badge">Perceived Stress Scale (PSS-10)</span>
+          <h1 id="stress-heading" class="page-title">Stress Level Check</h1>
+          <p class="page-subtitle">
+            Reflect on how often you have felt or thought a certain way during the <strong>last month</strong>.
+          </p>
+        </div>
+
+        <!-- Auth Gate Notice (shown if user is signed out in live Firebase mode) -->
+        <div id="stress-auth-notice" class="info-banner hidden">
+          <p>
+            <strong>Tip:</strong> Sign in so your stress check results are saved privately to your history and Mood Tracker charts.
+          </p>
+          <button type="button" class="btn btn-soft btn-sm auth-trigger-btn">Sign In</button>
+        </div>
+
+        <!-- Questionnaire Card -->
+        <div id="stress-quiz-card" class="card stress-card">
+          <div class="progress-wrapper">
+            <div class="progress-meta">
+              <span id="stress-progress-label">Question 1 of 10</span>
+              <span id="stress-progress-percent">10%</span>
+            </div>
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="10"
+              aria-labelledby="stress-progress-label"
+            >
+              <div id="stress-progress-fill" class="progress-fill" style="width: 10%;"></div>
+            </div>
+          </div>
+
+          <div id="stress-question-container" class="question-block">
+            <h2 id="stress-question-text" class="question-text"></h2>
+            <p class="question-hint">Choose the option that best matches your experience over the past 30 days:</p>
+
+            <div id="stress-options" class="options-list" role="radiogroup" aria-labelledby="stress-question-text">
+              <!-- Options rendered dynamically by stress.js -->
+            </div>
+
+            <p id="stress-validation-error" class="form-error hidden" role="alert"></p>
+          </div>
+
+          <div class="quiz-actions">
+            <button type="button" id="stress-back-btn" class="btn btn-ghost" disabled>
+              ← Back
+            </button>
+            <button type="button" id="stress-next-btn" class="btn btn-primary">
+              Next →
+            </button>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <div id="stress-result-card" class="card stress-result-card hidden" aria-live="polite">
+          <div id="stress-result-badge" class="result-badge">Low Stress</div>
+          <div class="score-display">
+            <span id="stress-score-number" class="score-number">0</span>
+            <span class="score-max">/ 40</span>
+          </div>
+          <h2 id="stress-result-title" class="result-title"></h2>
+          <p id="stress-result-explanation" class="result-explanation"></p>
+
+          <!-- Gentle Support Note for High Stress -->
+          <div id="stress-high-alert" class="high-stress-note hidden" role="note">
+            <h3>You don't have to carry this alone</h3>
+            <p>
+              Your score suggests you've been carrying a heavy load lately. Please consider
+              reaching out to a trusted friend, family member, college counselor, or mental health
+              professional. If things ever feel overwhelming, free confidential helplines like
+              <strong>Tele-MANAS (14416)</strong> or <strong>988</strong> are always available.
+            </p>
+          </div>
+
+          <div class="tips-section">
+            <h3>Personalised Gentle Tips for You</h3>
+            <ul id="stress-tips-list" class="tips-grid">
+              <!-- Tips populated dynamically -->
+            </ul>
+          </div>
+
+          <p id="stress-save-status" class="save-status"></p>
+
+          <div class="result-actions">
+            <button type="button" id="stress-retake-btn" class="btn btn-soft">
+              Retake Check
+            </button>
+            <button type="button" class="btn btn-primary" data-nav-btn="chat">
+              Talk to MindSphere AI
+            </button>
+            <button type="button" class="btn btn-ghost" data-nav-btn="mood">
+              View Stress Chart →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. MOOD TRACKER SECTION ==================== -->
+    <section id="view-mood" class="view-section hidden" aria-labelledby="mood-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill-badge">Daily Emotional Check-In</span>
+          <h1 id="mood-heading" class="page-title">Mood Tracker &amp; Insights</h1>
+          <p class="page-subtitle">
+            Notice how your feelings shift over days and weeks. All records are private to your account.
+          </p>
+        </div>
+
+        <div id="mood-auth-gate" class="card auth-gate-card hidden">
+          <h2>Sign in to view &amp; save your private Mood Tracker</h2>
+          <p>
+            Your mood check-ins and stress history are encrypted and accessible only to you.
+          </p>
+          <button type="button" class="btn btn-primary auth-trigger-btn">
+            Login / Create Account
+          </button>
+        </div>
+
+        <div id="mood-workspace">
+          <div class="mood-top-grid">
+            <!-- Mood Check-In Form -->
+            <form id="mood-form" class="card mood-checkin-card" novalidate>
+              <h2>How are you feeling right now?</h2>
+
+              <fieldset class="mood-fieldset">
+                <legend class="sr-only">Select your current mood</legend>
+                <div class="mood-emoji-grid" id="mood-options">
+                  <button type="button" class="mood-option" data-mood="Happy" data-emoji="😄" data-score="5" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😄</span>
+                    <span class="mood-label">Happy</span>
+                  </button>
+                  <button type="button" class="mood-option" data-mood="Calm" data-emoji="😌" data-score="4" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😌</span>
+                    <span class="mood-label">Calm</span>
+                  </button>
+                  <button type="button" class="mood-option" data-mood="Neutral" data-emoji="😐" data-score="3" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😐</span>
+                    <span class="mood-label">Neutral</span>
+                  </button>
+                  <button type="button" class="mood-option" data-mood="Sad" data-emoji="😢" data-score="2" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😢</span>
+                    <span class="mood-label">Sad</span>
+                  </button>
+                  <button type="button" class="mood-option" data-mood="Anxious" data-emoji="😰" data-score="1.5" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😰</span>
+                    <span class="mood-label">Anxious</span>
+                  </button>
+                  <button type="button" class="mood-option" data-mood="Angry" data-emoji="😠" data-score="1" aria-pressed="false">
+                    <span class="mood-emoji" aria-hidden="true">😠</span>
+                    <span class="mood-label">Angry</span>
+                  </button>
+                </div>
+              </fieldset>
+
+              <div class="form-group">
+                <label for="mood-note">Optional note <span class="muted">(what's on your mind?)</span></label>
+                <textarea
+                  id="mood-note"
+                  rows="3"
+                  maxlength="280"
+                  placeholder="e.g., Finished my assignment, went for an evening walk, or feeling overwhelmed before exams..."
+                ></textarea>
+                <div class="char-count"><span id="mood-note-count">0</span>/280</div>
+              </div>
+
+              <p id="mood-form-error" class="form-error hidden" role="alert"></p>
+
+              <button type="submit" id="save-mood-btn" class="btn btn-primary btn-full">
+                Save Mood Entry
+              </button>
+            </form>
+
+            <!-- Summary Snapshot Card -->
+            <div class="card mood-summary-card">
+              <h2>Your Wellness Snapshot</h2>
+              <div class="snapshot-stats">
+                <div class="stat-box stat-blue">
+                  <span class="stat-label">Latest Mood</span>
+                  <strong id="snap-latest-mood" class="stat-value">Not logged yet</strong>
+                </div>
+                <div class="stat-box stat-lavender">
+                  <span class="stat-label">Latest Stress</span>
+                  <strong id="snap-latest-stress" class="stat-value">No check yet</strong>
+                </div>
+                <div class="stat-box stat-mint">
+                  <span class="stat-label">Total Mood Logs</span>
+                  <strong id="snap-total-moods" class="stat-value">0</strong>
+                </div>
+              </div>
+              <div class="snapshot-tip">
+                <p>
+                  Tracking even one check-in a day helps you recognize triggers and celebrate calmer streaks.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="charts-grid">
+            <div class="card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2>Mood Trend</h2>
+                  <p class="muted">Emotional pattern over time (1 = Low/Tense, 5 = Happy)</p>
+                </div>
+                <div class="segmented-control" role="group" aria-label="Mood chart time range">
+                  <button type="button" class="seg-btn active" data-range="7">7 Days</button>
+                  <button type="button" class="seg-btn" data-range="30">30 Days</button>
+                </div>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas id="mood-trend-chart" aria-label="Mood trend line chart"></canvas>
+                <p id="mood-chart-empty" class="chart-empty hidden">
+                  Log at least one mood entry to see your mood trend chart.
+                </p>
+              </div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2>Stress Score History</h2>
+                  <p class="muted">PSS-10 scores over time (0–13 Low, 14–26 Moderate, 27–40 High)</p>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" data-nav-btn="stress">
+                  + New Check
+                </button>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas id="stress-history-chart" aria-label="Stress score history chart"></canvas>
+                <p id="stress-chart-empty" class="chart-empty hidden">
+                  Complete a Stress Check to see your stress history graph.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- History View (List / Calendar Toggle) -->
+          <div class="card history-card">
+            <div class="history-header">
+              <div>
+                <h2>Mood History</h2>
+                <p class="muted">Browse your past check-ins as a list or monthly calendar</p>
+              </div>
+              <div class="segmented-control" role="group" aria-label="Mood history view mode">
+                <button type="button" id="history-list-btn" class="seg-btn active">List</button>
+                <button type="button" id="history-calendar-btn" class="seg-btn">Calendar</button>
+              </div>
+            </div>
+
+            <div id="mood-list-view" class="mood-list-view">
+              <!-- Populated by mood.js -->
+            </div>
+
+            <div id="mood-calendar-view" class="mood-calendar-view hidden">
+              <div class="calendar-nav">
+                <button type="button" id="cal-prev-btn" class="btn btn-ghost btn-sm" aria-label="Previous month">
+                  ← Prev
+                </button>
+                <h3 id="cal-month-label">Month Year</h3>
+                <button type="button" id="cal-next-btn" class="btn btn-ghost btn-sm" aria-label="Next month">
+                  Next →
+                </button>
+              </div>
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
+                <span>Thu</span><span>Fri</span><span>Sat</span>
+              </div>
+              <div id="mood-calendar-grid" class="calendar-grid">
+                <!-- Populated by mood.js -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. AI CHATBOT SECTION ==================== -->
+    <section id="view-chat" class="view-section hidden" aria-labelledby="chat-heading">
+      <div class="container narrow-container">
+        <div class="section-header">
+          <span class="pill-badge">24/7 Supportive Companion</span>
+          <h1 id="chat-heading" class="page-title">MindSphere AI Chat</h1>
+          <p class="page-subtitle">
+            Share what's on your mind. MindSphere listens warmly and offers gentle grounding &amp; coping ideas.
+          </p>
+        </div>
+
+        <div id="chat-auth-gate" class="card auth-gate-card hidden">
+          <h2>Sign in to start your private chat</h2>
+          <p>
+            Your conversations are saved privately to your account and personalized using your latest stress check and mood.
+          </p>
+          <button type="button" class="btn btn-primary auth-trigger-btn">
+            Login / Create Account
+          </button>
+        </div>
+
+        <div id="chat-workspace" class="card chat-shell">
+          <!-- Chat Header -->
+          <div class="chat-header">
+            <div class="chat-bot-info">
+              <div class="bot-avatar" aria-hidden="true">🌿</div>
+              <div>
+                <h2>MindSphere Companion</h2>
+                <p id="chat-context-pill" class="context-pill">
+                  Personalised with your latest wellness check-ins
+                </p>
+              </div>
+            </div>
+            <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm" title="Clear chat history">
+              Clear Chat
+            </button>
+          </div>
+
+          <!-- Crisis Support Banner (auto-shown if self-harm/crisis topics appear) -->
+          <div id="chat-crisis-banner" class="crisis-banner hidden" role="alert">
+            <strong>Need immediate support?</strong> You matter, and help is available right now:
+            India Tele-MANAS: <strong>14416</strong> or <strong>1800-891-4416</strong> |
+            US/Canada: <strong>988</strong> |
+            International: <a href="https://findahelpline.com/" target="_blank" rel="noopener noreferrer">findahelpline.com</a>.
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="Chat messages">
+            <!-- Messages rendered dynamically by chat.js -->
+          </div>
+
+          <!-- Typing Indicator -->
+          <div id="chat-typing" class="typing-indicator hidden" aria-live="polite">
+            <span class="typing-avatar" aria-hidden="true">🌿</span>
+            <div class="typing-bubble" aria-label="MindSphere is typing">
+              <span class="dot"></span>
+              <span class="dot"></span>
+              <span class="dot"></span>
+            </div>
+          </div>
+
+          <!-- Quick Reply Suggestion Chips -->
+          <div class="quick-replies" aria-label="Suggested conversation starters">
+            <button type="button" class="chip-btn" data-prompt="I feel anxious">I feel anxious</button>
+            <button type="button" class="chip-btn" data-prompt="Help me relax">Help me relax</button>
+            <button type="button" class="chip-btn" data-prompt="I'm feeling overwhelmed with studies">Overwhelmed with studies</button>
+            <button type="button" class="chip-btn" data-prompt="Guide me through a 2-minute breathing exercise">2-min breathing exercise</button>
+          </div>
+
+          <!-- Chat Input Form -->
+          <form id="chat-form" class="chat-input-form" novalidate>
+            <label for="chat-input" class="sr-only">Write a message to MindSphere AI</label>
+            <textarea
+              id="chat-input"
+              rows="1"
+              maxlength="1500"
+              placeholder="Tell MindSphere how you're feeling today..."
+              required
+            ></textarea>
+            <button type="submit" id="chat-send-btn" class="btn btn-primary chat-send-btn" aria-label="Send message">
+              Send
+            </button>
+          </form>
+          <p id="chat-error" class="form-error hidden" role="alert"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. ABOUT US SECTION ==================== -->
+    <section id="view-about" class="view-section hidden" aria-labelledby="about-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill-badge">Our Story &amp; Mission</span>
+          <h1 id="about-heading" class="page-title">About MindSphere AI</h1>
+        </div>
+
+        <div class="card about-story-card">
+          <p>
+            MindSphere AI is a calm, supportive mental wellness companion built to help you
+            understand your stress and take small, meaningful steps toward emotional balance.
+            It lets you measure your stress through a scientific questionnaire, track daily
+            moods, spot patterns over time, and get instant emotional support and coping
+            techniques from an AI chatbot — all in one private place.
+          </p>
+          <p>
+            This project was developed as an IDT (Interdisciplinary Design Thinking) project
+            by students of AGMR College of Engineering and Technology.
+          </p>
+          <p>
+            This project was created by a team of first-semester students:
+            <strong>Mohammed Ifham</strong>, <strong>Nikita</strong>, <strong>Suma</strong>,
+            and <strong>Aditya Gouda</strong>.
+          </p>
+        </div>
+
+        <div class="section-heading-row">
+          <h2 class="section-title">Meet the Team</h2>
+          <p class="section-subtitle">First-Semester IDT Project Creators — AGMR College of Engineering and Technology</p>
+        </div>
+
+        <div class="team-grid">
+          <article class="card team-card card-blue">
+            <div class="team-avatar" aria-hidden="true">MI</div>
+            <h3>Mohammed Ifham</h3>
+            <p class="team-school">1st Semester Student</p>
+            <p class="team-college">AGMR College of Engineering &amp; Technology</p>
+          </article>
+
+          <article class="card team-card card-lavender">
+            <div class="team-avatar" aria-hidden="true">N</div>
+            <h3>Nikita</h3>
+            <p class="team-school">1st Semester Student</p>
+            <p class="team-college">AGMR College of Engineering &amp; Technology</p>
+          </article>
+
+          <article class="card team-card card-mint">
+            <div class="team-avatar" aria-hidden="true">S</div>
+            <h3>Suma</h3>
+            <p class="team-school">1st Semester Student</p>
+            <p class="team-college">AGMR College of Engineering &amp; Technology</p>
+          </article>
+
+          <article class="card team-card card-blue">
+            <div class="team-avatar" aria-hidden="true">AG</div>
+            <h3>Aditya Gouda</h3>
+            <p class="team-school">1st Semester Student</p>
+            <p class="team-college">AGMR College of Engineering &amp; Technology</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 6. FOOTER ==================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-disclaimer">
+        <p>
+          <strong>Disclaimer:</strong> MindSphere AI is not a substitute for professional medical or mental health care.
+        </p>
+        <p class="footer-helpline">
+          If you or someone you know is struggling or in crisis, please reach out for free, confidential support:
+          <strong>Tele-MANAS (India): 14416 / 1800-891-4416</strong> &bull;
+          <strong>Kiran: 1800-599-0019</strong> &bull;
+          <strong>US/Canada: 988</strong> &bull;
+          <a href="https://findahelpline.com/" target="_blank" rel="noopener noreferrer">International Helplines</a>
+        </p>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 MindSphere AI &bull; AGMR College of Engineering and Technology (IDT Project). Privacy-first &amp; built with care.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== AUTHENTICATION MODAL ==================== -->
+  <div
+    id="auth-modal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="auth-modal-title"
+  >
+    <div class="modal-card">
+      <button type="button" id="auth-modal-close" class="modal-close" aria-label="Close login modal">
+        ✕
+      </button>
+
+      <div class="modal-header">
+        <h2 id="auth-modal-title">Welcome back to MindSphere AI</h2>
+        <p id="auth-modal-subtitle" class="muted">Sign in to keep your wellness data private and synced.</p>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tab-login" class="auth-tab active" role="tab" aria-selected="true">
+          Login
+        </button>
+        <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false">
+          Sign Up
+        </button>
+      </div>
+
+      <!-- Google Sign-In -->
+      <button type="button" id="google-signin-btn" class="btn btn-google btn-full">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/>
+          <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/>
+        </svg>
+        Continue with Google
+      </button>
+
+      <div class="auth-divider"><span>or with email</span></div>
+
+      <!-- Email / Password Form -->
+      <form id="auth-form" novalidate>
+        <div id="signup-name-group" class="form-group hidden">
+          <label for="auth-name">Your Name</label>
+          <input
+            type="text"
+            id="auth-name"
+            autocomplete="name"
+            placeholder="e.g., Aarav"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-email">Email Address</label>
+          <input
+            type="email"
+            id="auth-email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input
+            type="password"
+            id="auth-password"
+            autocomplete="current-password"
+            placeholder="At least 6 characters"
+            required
+          />
+        </div>
+
+        <p id="auth-error" class="form-error hidden" role="alert"></p>
+        <p id="auth-info" class="form-success hidden" role="status"></p>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-full">
+          Login
+        </button>
+
+        <div class="auth-footer-links">
+          <button type="button" id="forgot-password-btn" class="text-link-btn">
+            Forgot password?
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Application Entry Point (ES Module) -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

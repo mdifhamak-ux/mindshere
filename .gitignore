@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Environment and secrets
+.env
+functions/.env
+functions/.env.*
+
+# Firebase cache & logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+
+# OS files
+.DS_Store
+Thumbs.db

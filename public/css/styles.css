@@ -1319,58 +1319,88 @@ textarea {
 }
 
 /* ---------- 4. AI Chatbot ---------- */
+#view-chat .section-header {
+  margin-bottom: 16px;
+}
+
 .chat-shell {
   padding: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: 640px;
-  max-height: 76vh;
+  height: clamp(430px, 72dvh, 660px);
 }
 
 .chat-header {
-  padding: 16px 20px;
+  padding: 12px 16px;
   background: var(--bg-surface-soft);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .chat-bot-info {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-bot-meta {
+  min-width: 0;
+  flex: 1;
 }
 
 .chat-bot-info h2 {
-  font-size: 1.05rem;
+  font-size: 1rem;
   margin-bottom: 2px;
 }
 
 .context-pill {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-clear-btn {
+  flex-shrink: 0;
 }
 
 .bot-avatar {
-  width: 42px;
-  height: 42px;
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--pastel-mint), var(--pastel-blue));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
+}
+
+.bot-status-dot {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #37967a;
+  border: 2px solid var(--bg-surface-soft);
 }
 
 .crisis-banner {
   background: var(--high-bg);
   color: var(--high-text);
-  padding: 12px 18px;
-  font-size: 0.88rem;
+  padding: 10px 16px;
+  font-size: 0.85rem;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1379,20 +1409,52 @@ textarea {
   font-weight: 800;
 }
 
+.chat-messages-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+
+.scroll-bottom-btn {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  z-index: 5;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  box-shadow: var(--shadow-soft);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+.scroll-bottom-btn:hover {
+  transform: translateY(-1px);
 }
 
 .chat-row {
   display: flex;
-  gap: 10px;
-  max-width: 85%;
-  animation: fadeInUp 0.25s ease;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 90%;
+  animation: fadeInUp 0.2s ease;
 }
 
 .chat-row.user {
@@ -1404,13 +1466,26 @@ textarea {
   align-self: flex-start;
 }
 
+.chat-msg-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pastel-mint);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
 .chat-bubble {
-  padding: 12px 16px;
+  padding: 11px 15px;
   border-radius: 18px;
-  font-size: 0.96rem;
+  font-size: 0.95rem;
   line-height: 1.5;
   white-space: pre-wrap;
   word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .chat-row.user .chat-bubble {
@@ -1435,21 +1510,21 @@ textarea {
 
 /* Typing Indicator */
 .typing-indicator {
-  padding: 0 20px 10px;
+  padding: 0 16px 8px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .typing-avatar {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 
 .typing-bubble {
   background: var(--bg-surface-soft);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   display: inline-flex;
   gap: 5px;
 }
@@ -1471,23 +1546,33 @@ textarea {
 }
 
 .quick-replies {
-  padding: 10px 16px 6px;
+  padding: 10px 14px 6px;
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
 }
 
+.quick-replies::-webkit-scrollbar {
+  display: none;
+}
+
 .chip-btn {
+  flex-shrink: 0;
+  min-height: 36px;
   background: var(--pastel-blue);
   color: var(--pastel-blue-deep);
   border: none;
   border-radius: var(--radius-pill);
-  padding: 6px 13px;
+  padding: 7px 14px;
   font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: transform var(--transition-fast), filter var(--transition-fast);
 }
 
@@ -1500,20 +1585,22 @@ textarea {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 12px 16px 16px;
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--bg-surface);
 }
 
 .chat-input-form textarea {
   flex: 1;
+  min-height: 44px;
   resize: none;
-  max-height: 110px;
-  padding: 11px 14px;
+  max-height: 120px;
+  padding: 10px 14px;
   border-radius: 16px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface-soft);
   color: var(--text-main);
-  font-size: 0.96rem;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 .chat-input-form textarea:focus {
@@ -1521,8 +1608,56 @@ textarea {
   border-color: var(--accent-primary);
 }
 
+.chat-send-btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  flex-shrink: 0;
+}
+
 #chat-error {
-  margin: 0 16px 12px;
+  margin: 0 14px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (min-width: 640px) {
+  #view-chat .section-header {
+    margin-bottom: 24px;
+  }
+
+  .chat-header {
+    padding: 14px 20px;
+  }
+
+  .chat-messages {
+    padding: 20px;
+    gap: 14px;
+  }
+
+  .chat-row {
+    max-width: 78%;
+  }
+
+  .chat-msg-avatar {
+    display: flex;
+  }
+
+  .quick-replies {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding: 10px 16px 6px;
+  }
+
+  .chat-input-form {
+    padding: 12px 16px 16px;
+  }
+
+  .chat-input-form textarea {
+    font-size: 0.96rem;
+  }
 }
 
 /* ---------- 5. About Us ---------- */

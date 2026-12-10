@@ -500,15 +500,18 @@
           <!-- Chat Header -->
           <div class="chat-header">
             <div class="chat-bot-info">
-              <div class="bot-avatar" aria-hidden="true">🌿</div>
-              <div>
+              <div class="bot-avatar" aria-hidden="true">
+                🌿
+                <span class="bot-status-dot"></span>
+              </div>
+              <div class="chat-bot-meta">
                 <h2>MindSphere Companion</h2>
                 <p id="chat-context-pill" class="context-pill">
                   Personalised with your latest wellness check-ins
                 </p>
               </div>
             </div>
-            <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm" title="Clear chat history">
+            <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm chat-clear-btn" title="Clear chat history">
               Clear Chat
             </button>
           </div>
@@ -522,8 +525,19 @@
           </div>
 
           <!-- Messages Feed -->
-          <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="Chat messages">
-            <!-- Messages rendered dynamically by chat.js -->
+          <div class="chat-messages-wrap">
+            <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="Chat messages">
+              <!-- Messages rendered dynamically by chat.js -->
+            </div>
+            <button
+              type="button"
+              id="chat-scroll-btn"
+              class="scroll-bottom-btn hidden"
+              aria-label="Scroll to latest messages"
+              title="Jump to latest"
+            >
+              ↓ Latest
+            </button>
           </div>
 
           <!-- Typing Indicator -->
@@ -537,7 +551,7 @@
           </div>
 
           <!-- Quick Reply Suggestion Chips -->
-          <div class="quick-replies" aria-label="Suggested conversation starters">
+          <div id="quick-replies" class="quick-replies" aria-label="Suggested conversation starters">
             <button type="button" class="chip-btn" data-prompt="I feel anxious">I feel anxious</button>
             <button type="button" class="chip-btn" data-prompt="Help me relax">Help me relax</button>
             <button type="button" class="chip-btn" data-prompt="I'm feeling overwhelmed with studies">Overwhelmed with studies</button>

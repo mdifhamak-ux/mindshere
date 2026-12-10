@@ -1,10 +1,10 @@
 /**
  * MindSphere AI — Supportive AI Chatbot Module (Supabase Edge Function Backend)
  *
+ * - Optimistic instant UI rendering for zero-lag user message feedback
  * - Invokes the `chat-with-mindsphere` Supabase Edge Function
- * - Sends user JWT automatically via `supabase.functions.invoke`
- * - Never stores any LLM API key in front-end code
- * - Displays latest stress & mood context pill
+ * - Updates quick-reply suggestion chips dynamically from replies
+ * - Responsive scroll tracking + floating "Latest" button
  * - Persists chat history per user in Supabase Postgres (`chat_messages`)
  */
 
@@ -21,6 +21,13 @@ import {
 const CRISIS_REGEX =
   /\b(suicide|suicidal|kill myself|end my life|self[- ]?harm|hurt myself|want to die|don't want to live)\b/i;
 
+const DEFAULT_SUGGESTIONS = [
+  "I feel anxious",
+  "Help me relax",
+  "I'm feeling overwhelmed with studies",
+  "Guide me through a 2-minute breathing exercise",
+];
+
 function formatTime(iso) {
   return new Date(iso).toLocaleTimeString(undefined, {
     hour: "numeric",
@@ -33,23 +40,45 @@ export function initChat({ showToast }) {
   let latestMood = null;
   let latestStress = null;
   let isSending = false;
+  let lastFailedText = "";
 
   const authGate = document.getElementById("chat-auth-gate");
   const workspace = document.getElementById("chat-workspace");
   const messagesEl = document.getElementById("chat-messages");
+  const scrollBtn = document.getElementById("chat-scroll-btn");
   const typingEl = document.getElementById("chat-typing");
   const contextPill = document.getElementById("chat-context-pill");
   const crisisBanner = document.getElementById("chat-crisis-banner");
+  const quickRepliesEl = document.getElementById("quick-replies");
   const chatForm = document.getElementById("chat-form");
   const chatInput = document.getElementById("chat-input");
   const sendBtn = document.getElementById("chat-send-btn");
   const chatError = document.getElementById("chat-error");
   const clearBtn = document.getElementById("clear-chat-btn");
-  const quickChips = document.querySelectorAll(".chip-btn");
 
-  function scrollToBottom() {
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+  function isNearBottom() {
+    return (
+      messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 90
+    );
   }
+
+  function scrollToBottom(force = true) {
+    if (force || isNearBottom()) {
+      requestAnimationFrame(() => {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        scrollBtn?.classList.add("hidden");
+      });
+    }
+  }
+
+  messagesEl.addEventListener("scroll", () => {
+    if (!scrollBtn) return;
+    scrollBtn.classList.toggle("hidden", isNearBottom());
+  });
+
+  scrollBtn?.addEventListener("click", () => {
+    scrollToBottom(true);
+  });
 
   function updateContextPill() {
     const parts = [];
@@ -67,9 +96,32 @@ export function initChat({ showToast }) {
     }
   }
 
-  function appendMessageBubble(msg) {
+  function renderQuickReplies(items = DEFAULT_SUGGESTIONS) {
+    if (!quickRepliesEl) return;
+    const list = Array.isArray(items) && items.length > 0 ? items : DEFAULT_SUGGESTIONS;
+    quickRepliesEl.innerHTML = "";
+    list.forEach((label) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-btn";
+      btn.dataset.prompt = label;
+      btn.textContent = label;
+      btn.addEventListener("click", () => sendMessage(label));
+      quickRepliesEl.appendChild(btn);
+    });
+  }
+
+  function createMessageRow(msg) {
     const row = document.createElement("div");
     row.className = `chat-row ${msg.role}`;
+
+    if (msg.role === "assistant") {
+      const av = document.createElement("span");
+      av.className = "chat-msg-avatar";
+      av.setAttribute("aria-hidden", "true");
+      av.textContent = "🌿";
+      row.appendChild(av);
+    }
 
     const bubble = document.createElement("div");
     bubble.className = "chat-bubble";
@@ -84,7 +136,7 @@ export function initChat({ showToast }) {
     bubble.appendChild(timeEl);
 
     row.appendChild(bubble);
-    messagesEl.appendChild(row);
+    return row;
   }
 
   function renderMessages() {
@@ -98,12 +150,35 @@ export function initChat({ showToast }) {
           "How has your day been feeling so far?",
         createdAt: new Date().toISOString(),
       };
-      appendMessageBubble(welcome);
+      messagesEl.appendChild(createMessageRow(welcome));
       return;
     }
 
-    messages.forEach((msg) => appendMessageBubble(msg));
-    scrollToBottom();
+    messages.forEach((msg) => messagesEl.appendChild(createMessageRow(msg)));
+    scrollToBottom(true);
+  }
+
+  function showChatError(message, retryText = "") {
+    chatError.innerHTML = "";
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = message;
+    chatError.appendChild(msgSpan);
+
+    if (retryText) {
+      lastFailedText = retryText;
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "btn btn-soft btn-sm";
+      retryBtn.textContent = "Retry";
+      retryBtn.addEventListener("click", () => {
+        if (lastFailedText) {
+          sendMessage(lastFailedText, { skipUserAppend: true });
+        }
+      });
+      chatError.appendChild(retryBtn);
+    }
+
+    chatError.classList.remove("hidden");
   }
 
   async function refreshUserContext(uid) {
@@ -120,58 +195,76 @@ export function initChat({ showToast }) {
     }
   }
 
-  async function sendMessage(rawText) {
+  async function sendMessage(rawText, options = {}) {
     const user = getCurrentUser();
     if (!user || isSending) return;
 
     const text = rawText.trim();
     if (!text) {
-      chatError.textContent = "Please type a message before sending.";
-      chatError.classList.remove("hidden");
+      showChatError("Please type a message before sending.");
       return;
     }
 
     chatError.classList.add("hidden");
+    lastFailedText = "";
     isSending = true;
     sendBtn.disabled = true;
-    chatInput.value = "";
-    chatInput.style.height = "auto";
+    sendBtn.textContent = "...";
 
-    if (CRISIS_REGEX.test(text)) {
-      crisisBanner.classList.remove("hidden");
-    }
+    if (!options.skipUserAppend) {
+      chatInput.value = "";
+      chatInput.style.height = "auto";
 
-    // 1. Save & render user message immediately in Supabase Postgres
-    try {
-      const savedUserMsg = await saveChatMessage(user.uid, {
+      if (CRISIS_REGEX.test(text)) {
+        crisisBanner.classList.remove("hidden");
+      }
+
+      // Optimistic instant render so the UI responds with zero delay
+      const optimisticUserMsg = {
+        id: `temp_${Date.now()}`,
+        userId: user.uid,
         role: "user",
         text,
-      });
-      messages.push(savedUserMsg);
+        createdAt: new Date().toISOString(),
+      };
+      messages.push(optimisticUserMsg);
       renderMessages();
-    } catch {
-      chatError.textContent = "Could not save your message. Please try again.";
-      chatError.classList.remove("hidden");
-      isSending = false;
-      sendBtn.disabled = false;
-      return;
     }
 
-    // 2. Show typing indicator while calling Supabase Edge Function
+    // Show typing indicator immediately
     typingEl.classList.remove("hidden");
-    scrollToBottom();
+    scrollToBottom(true);
+
+    const historySnapshot = messages
+      .slice(-11, -1)
+      .map((m) => ({ role: m.role, text: m.text }));
 
     try {
-      const { data, error } = await supabase.functions.invoke(EDGE_FUNCTION_CHAT, {
+      // Persist user message if not already saved (handles retries cleanly) and invoke AI in parallel
+      const lastMsg = messages[messages.length - 1];
+      const needsUserSave = !options.skipUserAppend || lastMsg?.id?.startsWith("temp_");
+      const saveUserPromise = needsUserSave
+        ? saveChatMessage(user.uid, { role: "user", text })
+        : Promise.resolve(null);
+
+      const invokePromise = supabase.functions.invoke(EDGE_FUNCTION_CHAT, {
         body: {
           message: text,
-          history: messages.slice(-10).map((m) => ({
-            role: m.role,
-            text: m.text,
-          })),
+          history: historySnapshot,
         },
       });
 
+      const [savedUserMsg, fnResult] = await Promise.all([
+        saveUserPromise,
+        invokePromise,
+      ]);
+
+      if (savedUserMsg) {
+        const idx = messages.findIndex((m) => m.id?.startsWith("temp_"));
+        if (idx !== -1) messages[idx] = savedUserMsg;
+      }
+
+      const { data, error } = fnResult;
       if (error) {
         throw new Error(error.message || "Unable to reach MindSphere AI.");
       }
@@ -180,26 +273,42 @@ export function initChat({ showToast }) {
       }
 
       const replyText = data.reply;
-
       if (CRISIS_REGEX.test(replyText)) {
         crisisBanner.classList.remove("hidden");
       }
 
-      const savedAssistantMsg = await saveChatMessage(user.uid, {
+      // Render assistant reply immediately, then save in background
+      const optimisticReply = {
+        id: `temp_reply_${Date.now()}`,
+        userId: user.uid,
         role: "assistant",
         text: replyText,
-      });
-      messages.push(savedAssistantMsg);
+        createdAt: new Date().toISOString(),
+      };
+      messages.push(optimisticReply);
       renderMessages();
+
+      if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+        renderQuickReplies(data.suggestions);
+      }
+
+      saveChatMessage(user.uid, { role: "assistant", text: replyText })
+        .then((saved) => {
+          const rIdx = messages.findIndex((m) => m.id === optimisticReply.id);
+          if (rIdx !== -1) messages[rIdx] = saved;
+        })
+        .catch(() => {});
     } catch (err) {
-      chatError.textContent =
+      showChatError(
         err?.message ||
-        "MindSphere couldn't respond right now. Please try again in a moment.";
-      chatError.classList.remove("hidden");
+          "MindSphere couldn't respond right now. Please try again in a moment.",
+        text
+      );
     } finally {
       typingEl.classList.add("hidden");
       isSending = false;
       sendBtn.disabled = false;
+      sendBtn.textContent = "Send";
       chatInput.focus();
     }
   }
@@ -218,14 +327,7 @@ export function initChat({ showToast }) {
 
   chatInput.addEventListener("input", () => {
     chatInput.style.height = "auto";
-    chatInput.style.height = `${Math.min(chatInput.scrollHeight, 110)}px`;
-  });
-
-  quickChips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const prompt = chip.dataset.prompt || chip.textContent;
-      sendMessage(prompt);
-    });
+    chatInput.style.height = `${Math.min(chatInput.scrollHeight, 120)}px`;
   });
 
   clearBtn.addEventListener("click", async () => {
@@ -237,6 +339,8 @@ export function initChat({ showToast }) {
       await clearChatMessages(user.uid);
       messages = [];
       crisisBanner.classList.add("hidden");
+      chatError.classList.add("hidden");
+      renderQuickReplies(DEFAULT_SUGGESTIONS);
       renderMessages();
       showToast("Chat history cleared.");
     } catch {
@@ -254,6 +358,7 @@ export function initChat({ showToast }) {
 
     authGate.classList.add("hidden");
     workspace.classList.remove("hidden");
+    renderQuickReplies(DEFAULT_SUGGESTIONS);
 
     await refreshUserContext(user.uid);
 

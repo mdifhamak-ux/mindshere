@@ -1,12 +1,18 @@
 /**
- * MindSphere AI — Supabase Authentication Module
+ * MindSphere AI — Supabase Authentication + Guest Mode Module
  *
- * Handles Email/Password Login & Sign-Up, Google OAuth Sign-In,
- * Password Reset, Logout, form validation, and friendly error messages.
+ * Supports:
+ *  - Email/Password Login & Sign-Up
+ *  - Google OAuth Sign-In
+ *  - Guest Mode (uses Supabase Anonymous Auth when enabled, with seamless
+ *    browser-private Guest Session fallback so guests can use all features immediately)
+ *  - Password Reset, Logout, form validation, and friendly error messages
  */
 
 import { supabase } from "./supabase-config.js";
 import { upsertUserProfile } from "./storage.js";
+
+const LOCAL_GUEST_KEY = "mindsphere_local_guest_v1";
 
 let currentUser = null;
 let authMode = "login"; // "login" | "signup"
@@ -14,18 +20,53 @@ const authListeners = new Set();
 
 function normalizeUser(sbUser) {
   if (!sbUser) return null;
+  if (sbUser.isLocalGuest) return sbUser;
+
   const meta = sbUser.user_metadata || {};
+  const isGuest = Boolean(sbUser.is_anonymous);
   return {
     uid: sbUser.id,
     id: sbUser.id,
     email: sbUser.email || "",
-    displayName:
-      meta.full_name || meta.name || sbUser.email?.split("@")[0] || "Friend",
+    displayName: isGuest
+      ? "Guest"
+      : meta.full_name || meta.name || sbUser.email?.split("@")[0] || "Friend",
+    isGuest,
+    isLocalGuest: false,
   };
 }
 
-function notifyListeners(sbUser) {
-  currentUser = normalizeUser(sbUser);
+function getSavedLocalGuest() {
+  try {
+    const raw = localStorage.getItem(LOCAL_GUEST_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function createLocalGuest() {
+  const existing = getSavedLocalGuest();
+  if (existing?.uid) return existing;
+
+  const suffix =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID().slice(0, 12)
+      : Date.now().toString(36);
+  const guest = {
+    uid: `guest_${suffix}`,
+    id: `guest_${suffix}`,
+    email: "",
+    displayName: "Guest",
+    isGuest: true,
+    isLocalGuest: true,
+  };
+  localStorage.setItem(LOCAL_GUEST_KEY, JSON.stringify(guest));
+  return guest;
+}
+
+function notifyListeners(userLike) {
+  currentUser = normalizeUser(userLike);
   authListeners.forEach((cb) => cb(currentUser));
 }
 
@@ -57,7 +98,7 @@ function friendlyAuthError(error) {
     return "Please choose a stronger password (at least 6 characters).";
   }
   if (msg.includes("provider is not enabled") || msg.includes("unsupported provider")) {
-    return "Google Sign-In is not enabled yet in Supabase Auth Providers. You can sign up with Email & Password right away, or enable Google in Supabase Dashboard -> Authentication -> Providers.";
+    return "Google Sign-In is not enabled yet in Supabase Auth Providers. You can sign up with Email & Password or Continue as Guest right away.";
   }
   if (msg.includes("rate limit") || msg.includes("too many requests")) {
     return "Too many attempts right now. Please take a breather and try again in a few minutes.";
@@ -87,6 +128,7 @@ export function initAuth({ showToast }) {
   const passwordInput = document.getElementById("auth-password");
   const submitBtn = document.getElementById("auth-submit-btn");
   const googleBtn = document.getElementById("google-signin-btn");
+  const guestBtn = document.getElementById("guest-signin-btn");
   const forgotBtn = document.getElementById("forgot-password-btn");
   const authForm = document.getElementById("auth-form");
   const authError = document.getElementById("auth-error");
@@ -146,10 +188,15 @@ export function initAuth({ showToast }) {
 
   function updateNavbarAuthUI(user) {
     if (user) {
-      const label = user.displayName || user.email?.split("@")[0] || "Friend";
+      const label = user.isGuest
+        ? "Guest"
+        : user.displayName || user.email?.split("@")[0] || "Friend";
       userDisplayName.textContent = label;
       userAvatar.textContent = label.charAt(0).toUpperCase();
       userPill.classList.remove("hidden");
+      userPill.title = user.isGuest
+        ? "Signed in as Guest — click Login to use an account"
+        : label;
       authNavBtn.textContent = "Logout";
       authNavBtn.classList.remove("btn-primary");
       authNavBtn.classList.add("btn-ghost");
@@ -158,6 +205,44 @@ export function initAuth({ showToast }) {
       authNavBtn.textContent = "Login";
       authNavBtn.classList.add("btn-primary");
       authNavBtn.classList.remove("btn-ghost");
+    }
+  }
+
+  async function loginAsGuest() {
+    clearMessages();
+    if (guestBtn) {
+      guestBtn.disabled = true;
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signInAnonymously({
+        options: { data: { full_name: "Guest" } },
+      });
+
+      if (!error && data?.user) {
+        const normalized = normalizeUser(data.user);
+        await upsertUserProfile(normalized);
+        closeModal();
+        showToast("Continuing in Guest Mode!");
+        return;
+      }
+
+      // Fallback when Supabase Anonymous Sign-Ins is disabled in dashboard
+      const localGuest = createLocalGuest();
+      await upsertUserProfile(localGuest);
+      notifyListeners(localGuest);
+      closeModal();
+      showToast("Continuing in Guest Mode (saved privately in this browser).");
+    } catch {
+      const localGuest = createLocalGuest();
+      await upsertUserProfile(localGuest);
+      notifyListeners(localGuest);
+      closeModal();
+      showToast("Continuing in Guest Mode (saved privately in this browser).");
+    } finally {
+      if (guestBtn) {
+        guestBtn.disabled = false;
+      }
     }
   }
 
@@ -177,11 +262,22 @@ export function initAuth({ showToast }) {
     btn.addEventListener("click", () => openModal("login"));
   });
 
+  document.querySelectorAll(".guest-trigger-btn").forEach((btn) => {
+    btn.addEventListener("click", loginAsGuest);
+  });
+
+  guestBtn?.addEventListener("click", loginAsGuest);
+
   authNavBtn.addEventListener("click", async () => {
     if (currentUser) {
       try {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
+        const wasLocalGuest = Boolean(currentUser.isLocalGuest);
+        localStorage.removeItem(LOCAL_GUEST_KEY);
+        if (!wasLocalGuest) {
+          const { error } = await supabase.auth.signOut();
+          if (error) throw error;
+        }
+        notifyListeners(null);
         showToast("You have been logged out safely.");
       } catch (err) {
         showToast(friendlyAuthError(err), "error");
@@ -232,6 +328,7 @@ export function initAuth({ showToast }) {
           );
           authForm.reset();
         } else if (data?.user) {
+          localStorage.removeItem(LOCAL_GUEST_KEY);
           const normalized = normalizeUser(data.user);
           await upsertUserProfile(normalized);
           closeModal();
@@ -245,6 +342,7 @@ export function initAuth({ showToast }) {
         });
         if (error) throw error;
 
+        localStorage.removeItem(LOCAL_GUEST_KEY);
         if (data?.user) {
           await upsertUserProfile(normalizeUser(data.user));
         }
@@ -266,6 +364,7 @@ export function initAuth({ showToast }) {
     googleBtn.disabled = true;
 
     try {
+      localStorage.removeItem(LOCAL_GUEST_KEY);
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -298,28 +397,39 @@ export function initAuth({ showToast }) {
     }
   });
 
-  // Validate initial authenticated user via Supabase Auth server
+  // Validate initial authenticated user (or restore active local guest session)
   supabase.auth
     .getUser()
     .then(async ({ data, error }) => {
       const validUser = !error ? data?.user ?? null : null;
       if (validUser) {
+        localStorage.removeItem(LOCAL_GUEST_KEY);
         await upsertUserProfile(normalizeUser(validUser));
+        notifyListeners(validUser);
+        return;
       }
-      notifyListeners(validUser);
+      const savedGuest = getSavedLocalGuest();
+      notifyListeners(savedGuest || null);
     })
-    .catch(() => notifyListeners(null));
+    .catch(() => {
+      const savedGuest = getSavedLocalGuest();
+      notifyListeners(savedGuest || null);
+    });
 
   // Subscribe to Auth state changes
   supabase.auth.onAuthStateChange(async (_event, session) => {
     const sbUser = session?.user ?? null;
     if (sbUser) {
+      localStorage.removeItem(LOCAL_GUEST_KEY);
       await upsertUserProfile(normalizeUser(sbUser));
+      notifyListeners(sbUser);
+    } else {
+      const savedGuest = getSavedLocalGuest();
+      notifyListeners(savedGuest || null);
     }
-    notifyListeners(sbUser);
   });
 
   onUserChanged(updateNavbarAuthUI);
 
-  return { openModal };
+  return { openModal, loginAsGuest };
 }

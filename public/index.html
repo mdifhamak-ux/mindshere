@@ -202,12 +202,15 @@
           </p>
         </div>
 
-        <!-- Auth Gate Notice (shown if user is signed out in live Firebase mode) -->
+        <!-- Auth Gate Notice (shown if user is signed out) -->
         <div id="stress-auth-notice" class="info-banner hidden">
           <p>
-            <strong>Tip:</strong> Sign in so your stress check results are saved privately to your history and Mood Tracker charts.
+            <strong>Tip:</strong> Sign in or continue as a guest to save your stress results to your history and charts.
           </p>
-          <button type="button" class="btn btn-soft btn-sm auth-trigger-btn">Sign In</button>
+          <div class="banner-actions">
+            <button type="button" class="btn btn-soft btn-sm auth-trigger-btn">Sign In</button>
+            <button type="button" class="btn btn-ghost btn-sm guest-trigger-btn">Continue as Guest</button>
+          </div>
         </div>
 
         <!-- Questionnaire Card -->
@@ -311,9 +314,14 @@
           <p>
             Your mood check-ins and stress history are encrypted and accessible only to you.
           </p>
-          <button type="button" class="btn btn-primary auth-trigger-btn">
-            Login / Create Account
-          </button>
+          <div class="auth-gate-actions">
+            <button type="button" class="btn btn-primary auth-trigger-btn">
+              Login / Create Account
+            </button>
+            <button type="button" class="btn btn-soft guest-trigger-btn">
+              Continue as Guest
+            </button>
+          </div>
         </div>
 
         <div id="mood-workspace">
@@ -491,9 +499,14 @@
           <p>
             Your conversations are saved privately to your account and personalized using your latest stress check and mood.
           </p>
-          <button type="button" class="btn btn-primary auth-trigger-btn">
-            Login / Create Account
-          </button>
+          <div class="auth-gate-actions">
+            <button type="button" class="btn btn-primary auth-trigger-btn">
+              Login / Create Account
+            </button>
+            <button type="button" class="btn btn-soft guest-trigger-btn">
+              Continue as Guest
+            </button>
+          </div>
         </div>
 
         <div id="chat-workspace" class="card chat-shell">
@@ -692,16 +705,22 @@
         </button>
       </div>
 
-      <!-- Google Sign-In -->
-      <button type="button" id="google-signin-btn" class="btn btn-google btn-full">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
-          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
-          <path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/>
-          <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/>
-        </svg>
-        Continue with Google
-      </button>
+      <!-- Quick Access Options (Google & Guest) -->
+      <div class="auth-quick-stack">
+        <button type="button" id="google-signin-btn" class="btn btn-google btn-full">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <button type="button" id="guest-signin-btn" class="btn btn-guest btn-full">
+          <span aria-hidden="true">🌿</span> Continue as Guest
+        </button>
+      </div>
 
       <div class="auth-divider"><span>or with email</span></div>
 

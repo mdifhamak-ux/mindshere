@@ -463,6 +463,30 @@ textarea {
   background: var(--bg-surface-soft);
 }
 
+.btn-guest {
+  background: var(--pastel-mint);
+  color: var(--pastel-mint-deep);
+  border-color: transparent;
+}
+
+.btn-guest:hover:not(:disabled) {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+
+.auth-quick-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-gate-actions,
+.banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
 .icon-btn {
   background: transparent;
   border: none;

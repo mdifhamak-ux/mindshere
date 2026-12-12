@@ -28,6 +28,101 @@ const DEFAULT_SUGGESTIONS = [
   "Guide me through a 2-minute breathing exercise",
 ];
 
+function buildLocalGuestReply(userMessage, history, latestMood, latestStress) {
+  if (CRISIS_REGEX.test(userMessage)) {
+    return {
+      reply:
+        "I am really glad you reached out, and I am so sorry you are carrying this much pain right now. You deserve care and support—you do not have to face this alone.\n\n" +
+        "Please contact someone who can help right away:\n" +
+        "• India Tele-MANAS: 14416 or 1800-891-4416 (24/7 free & confidential)\n" +
+        "• Kiran Helpline: 1800-599-0019\n" +
+        "• US & Canada: Call or text 988\n" +
+        "• Or reach out to a trusted friend, family member, or local emergency services right now.",
+      suggestions: ["I will reach out to someone", "Help me breathe right now"],
+    };
+  }
+
+  const ctxBits = [];
+  if (latestMood) ctxBits.push(`feeling ${latestMood.mood.toLowerCase()}`);
+  if (latestStress) {
+    ctxBits.push(`a ${latestStress.level.toLowerCase()} stress score (${latestStress.score}/40)`);
+  }
+  const seenBot = history.some((m) => m.role === "assistant");
+  const pre = !seenBot && ctxBits.length
+    ? `Keeping your recent check-in in mind (${ctxBits.join(" and ")}), `
+    : "";
+
+  const low = userMessage.toLowerCase();
+  if (/\b(hi|hello|hey)\b/.test(low)) {
+    return {
+      reply: `${pre}hello! I am glad you checked in today. How is your energy feeling right now, and is anything weighing on your mind?`,
+      suggestions: ["I feel anxious", "Help me relax", "I had a good day"],
+    };
+  }
+  if (/anxious|anxiety|panic|nervous|worry|worried|scared/.test(low)) {
+    return {
+      reply:
+        `${pre}it makes total sense that your body feels tense when anxious thoughts speed up. Let's slow things down for 30 seconds together.\n\n` +
+        "Try the 5-4-3-2-1 grounding check:\n• 5 things you can see\n• 4 things you can touch\n• 3 sounds you can hear\n• 2 things you can smell\n• 1 slow breath out.\n\nWhat feels heaviest right now?",
+      suggestions: ["Guide a 2-min breathing exercise", "Give me a journaling prompt", "I feel a bit calmer"],
+    };
+  }
+  if (/sleep|tired|exhaust|insomnia/.test(low)) {
+    return {
+      reply:
+        `${pre}feeling drained makes everything feel heavier. Tonight, try jotting down tomorrow's top 2 worries on paper and doing 4 rounds of 4-7-8 breathing (inhale 4s, hold 7s, slow exhale 8s). Has your mind been racing at night?`,
+      suggestions: ["Guide 4-7-8 breathing", "Give me a journaling prompt"],
+    };
+  }
+  if (/sad|lonely|alone|cry|down|empty/.test(low)) {
+    return {
+      reply:
+        `${pre}I am sorry things feel heavy right now. You don't have to force positivity—it's okay to take things one quiet step at a time. Want to share what happened, or try a gentle journaling prompt?`,
+      suggestions: ["Give me a journaling prompt", "I need to vent", "Help me feel grounded"],
+    };
+  }
+  if (/angry|mad|frustrat|annoy/.test(low)) {
+    return {
+      reply:
+        `${pre}frustration carries a lot of physical tension. Drop your shoulders, try 3 slow physiological sighs (two quick inhales, one long exhale), or step outside for a 5-minute walk. What sparked this today?`,
+      suggestions: ["I need to vent", "Guide a quick breathing reset"],
+    };
+  }
+  if (/overwhelm|stud|exam|work|deadline/.test(low)) {
+    return {
+      reply:
+        `${pre}when tasks pile up, pick just ONE tiny 10-minute step and set a timer with zero pressure to finish everything. What is the single most urgent task right now?`,
+      suggestions: ["Help me pick one step", "Guide a 2-min breathing exercise"],
+    };
+  }
+  if (/relax|breath|calm|ground/.test(low)) {
+    return {
+      reply:
+        `${pre}let's do a gentle 2-minute Box Breathing reset:\n1. Inhale softly for 4s\n2. Hold for 4s\n3. Exhale slowly for 4s\n4. Rest for 4s (repeat 4 rounds).\n\nHow does your body feel after a couple of slow breaths?`,
+      suggestions: ["I feel a bit calmer", "Give me a journaling prompt"],
+    };
+  }
+  if (/journal|prompt|write/.test(low)) {
+    return {
+      reply:
+        "Try finishing one of these prompts:\n• Right now, the emotion taking up the most space in me is...\n• One thing out of my control that I can set down tonight is...\n• One small kindness I can offer myself today is...",
+      suggestions: ["Help me relax", "I feel a bit calmer"],
+    };
+  }
+  if (/good|great|happy|better|thank|grateful/.test(low)) {
+    return {
+      reply:
+        "I am really glad to hear that! Noticing brighter moments helps build resilience for harder days. What helped you feel better today?",
+      suggestions: ["Give me a reflection prompt", "Help me stay grounded"],
+    };
+  }
+  return {
+    reply:
+      `${pre}thank you for sharing that with me. I am here to listen without judgment. Would you like to talk it through, try a breathing reset, or get a journaling prompt?`,
+    suggestions: ["I want to vent", "Guide a 2-min breathing exercise", "Give me a journaling prompt"],
+  };
+}
+
 function formatTime(iso) {
   return new Date(iso).toLocaleTimeString(undefined, {
     hour: "numeric",
@@ -247,12 +342,28 @@ export function initChat({ showToast }) {
         ? saveChatMessage(user.uid, { role: "user", text })
         : Promise.resolve(null);
 
-      const invokePromise = supabase.functions.invoke(EDGE_FUNCTION_CHAT, {
-        body: {
-          message: text,
-          history: historySnapshot,
-        },
-      });
+      const invokePromise = user.isLocalGuest
+        ? new Promise((resolve) =>
+            setTimeout(
+              () =>
+                resolve({
+                  data: buildLocalGuestReply(
+                    text,
+                    historySnapshot,
+                    latestMood,
+                    latestStress
+                  ),
+                  error: null,
+                }),
+              450
+            )
+          )
+        : supabase.functions.invoke(EDGE_FUNCTION_CHAT, {
+            body: {
+              message: text,
+              history: historySnapshot,
+            },
+          });
 
       const [savedUserMsg, fnResult] = await Promise.all([
         saveUserPromise,

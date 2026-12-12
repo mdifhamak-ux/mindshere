@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <canvas id="bg-3d-canvas" class="bg-3d-canvas" aria-hidden="true"></canvas>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <!-- Sticky Navigation Bar -->
@@ -262,6 +263,9 @@
 
           <div class="hero-visual" aria-hidden="true">
             <div class="breathing-orb-wrap">
+              <div class="orbit-3d orbit-1"></div>
+              <div class="orbit-3d orbit-2"></div>
+              <div class="orbit-3d orbit-3"></div>
               <div class="breathing-ring ring-outer"></div>
               <div class="breathing-ring ring-middle"></div>
               <div class="breathing-orb">
@@ -644,7 +648,10 @@
                 <span class="bot-status-dot"></span>
               </div>
               <div class="chat-bot-meta">
-                <h2>MindSphere Companion</h2>
+                <div class="chat-title-row">
+                  <h2>MindSphere Companion</h2>
+                  <span id="chat-bot-status" class="chat-status-badge">Online</span>
+                </div>
                 <p id="chat-context-pill" class="context-pill">
                   Personalised with your latest wellness check-ins
                 </p>
@@ -679,6 +686,21 @@
             </button>
           </div>
 
+          <!-- Interactive Guided Breathing Widget (shown on breathing prompts) -->
+          <div id="chat-breathing-widget" class="chat-breathing-widget hidden" aria-live="polite">
+            <div class="breath-widget-left">
+              <div id="mini-breath-orb" class="mini-breath-orb" aria-hidden="true"></div>
+              <div>
+                <strong id="breath-phase-label">4-4-4-4 Box Breathing</strong>
+                <p id="breath-phase-sub" class="muted">Tap Start to breathe slowly with MindSphere</p>
+              </div>
+            </div>
+            <div class="breath-widget-actions">
+              <button type="button" id="breath-toggle-btn" class="btn btn-soft btn-sm">Start</button>
+              <button type="button" id="breath-close-btn" class="icon-btn" aria-label="Close breathing guide">✕</button>
+            </div>
+          </div>
+
           <!-- Typing Indicator -->
           <div id="chat-typing" class="typing-indicator hidden" aria-live="polite">
             <span class="typing-avatar" aria-hidden="true">🌿</span>
@@ -687,6 +709,7 @@
               <span class="dot"></span>
               <span class="dot"></span>
             </div>
+            <span id="chat-typing-label" class="typing-label">MindSphere is thinking...</span>
           </div>
 
           <!-- Quick Reply Suggestion Chips -->
@@ -707,6 +730,9 @@
               placeholder="Tell MindSphere how you're feeling today..."
               required
             ></textarea>
+            <button type="button" id="chat-stop-btn" class="btn btn-ghost chat-stop-btn hidden" aria-label="Stop response">
+              Stop
+            </button>
             <button type="submit" id="chat-send-btn" class="btn btn-primary chat-send-btn" aria-label="Send message">
               Send
             </button>

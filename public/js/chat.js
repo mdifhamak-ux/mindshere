@@ -1,10 +1,10 @@
 /**
- * MindSphere AI — Supportive AI Chatbot Module (Supabase Edge Function Backend)
+ * MindSphere AI — Realistic & Responsive AI Chatbot Module
  *
- * - Optimistic instant UI rendering for zero-lag user message feedback
- * - Invokes the `chat-with-mindsphere` Supabase Edge Function
- * - Updates quick-reply suggestion chips dynamically from replies
- * - Responsive scroll tracking + floating "Latest" button
+ * - Optimistic zero-lag user message rendering + natural word-by-word streaming
+ * - Live status cadence ("Thinking..." -> "Typing..." -> "Online") + Stop button
+ * - Interactive 4-4-4-4 Guided Breathing Widget directly inside the chat
+ * - Multi-turn topic-aware Guest companion + Supabase Edge Function backend
  * - Persists chat history per user in Supabase Postgres (`chat_messages`)
  */
 
@@ -25,8 +25,33 @@ const DEFAULT_SUGGESTIONS = [
   "I feel anxious",
   "Help me relax",
   "I'm feeling overwhelmed with studies",
-  "Guide me through a 2-minute breathing exercise",
+  "Guide me through a 1-minute breathing exercise",
 ];
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function detectTopicCue(text) {
+  const cues = [
+    [/exam|test|quiz|grade|marks|viva/i, "upcoming exams"],
+    [/assignment|project|deadline|homework|submission/i, "deadlines and workload"],
+    [/parent|mom|dad|family|home/i, "family expectations"],
+    [/friend|relationship|breakup|argument|fight/i, "someone you care about"],
+    [/overthink|racing thoughts|mind won't stop|can't stop thinking/i, "overthinking"],
+    [/lonely|left out|nobody understands|isolated/i, "feeling alone"],
+    [/sleep|insomnia|awake|night|tired|exhausted/i, "rest and sleep"],
+    [/presentation|stage|interview|public speaking/i, "speaking in front of others"],
+    [/future|career|job|placement/i, "uncertainty about the future"],
+  ];
+  for (const [re, label] of cues) {
+    if (re.test(text)) return label;
+  }
+  return "";
+}
 
 function buildLocalGuestReply(userMessage, history, latestMood, latestStress) {
   if (CRISIS_REGEX.test(userMessage)) {
@@ -39,95 +64,150 @@ function buildLocalGuestReply(userMessage, history, latestMood, latestStress) {
         "• US & Canada: Call or text 988\n" +
         "• Or reach out to a trusted friend, family member, or local emergency services right now.",
       suggestions: ["I will reach out to someone", "Help me breathe right now"],
+      action: "",
     };
   }
+
+  const prevAssistant =
+    [...history].reverse().find((m) => m.role === "assistant")?.text || "";
+  const seenBot = Boolean(prevAssistant);
+  const low = userMessage.toLowerCase().trim();
+  const cue = detectTopicCue(userMessage);
 
   const ctxBits = [];
   if (latestMood) ctxBits.push(`feeling ${latestMood.mood.toLowerCase()}`);
   if (latestStress) {
     ctxBits.push(`a ${latestStress.level.toLowerCase()} stress score (${latestStress.score}/40)`);
   }
-  const seenBot = history.some((m) => m.role === "assistant");
-  const pre = !seenBot && ctxBits.length
-    ? `Keeping your recent check-in in mind (${ctxBits.join(" and ")}), `
-    : "";
+  const pre =
+    !seenBot && ctxBits.length
+      ? `Keeping your recent check-in in mind (${ctxBits.join(" and ")}), `
+      : "";
 
-  const low = userMessage.toLowerCase();
-  if (/\b(hi|hello|hey)\b/.test(low)) {
-    return {
-      reply: `${pre}hello! I am glad you checked in today. How is your energy feeling right now, and is anything weighing on your mind?`,
-      suggestions: ["I feel anxious", "Help me relax", "I had a good day"],
-    };
+  // Natural multi-turn short follow-ups
+  if (/^(yes|yeah|yep|sure|okay|ok|please|let's do it|i'd like that)\b/.test(low)) {
+    if (/breathing|breath|4-7-8|box/i.test(prevAssistant)) {
+      return {
+        reply:
+          "Let's take a slow minute together right here. Follow the calm breathing bubble below—inhale gently for 4 seconds, hold for 4, exhale for 4, and rest for 4. Tell me how your chest and shoulders feel afterward.",
+        suggestions: ["That helped a little", "Still feeling tense", "Give me a journaling prompt"],
+        action: "breathing",
+      };
+    }
+    if (/talk|share|vent|heaviest|mind|happened/i.test(prevAssistant)) {
+      return {
+        reply:
+          "I'm right here—no rush and no filter needed. Put down whatever is swirling in your head, even if it comes out messy. What happened first?",
+        suggestions: ["My mind keeps overthinking", "College stress is piling up", "Help me calm down"],
+        action: "",
+      };
+    }
   }
-  if (/anxious|anxiety|panic|nervous|worry|worried|scared/.test(low)) {
-    return {
-      reply:
-        `${pre}it makes total sense that your body feels tense when anxious thoughts speed up. Let's slow things down for 30 seconds together.\n\n` +
-        "Try the 5-4-3-2-1 grounding check:\n• 5 things you can see\n• 4 things you can touch\n• 3 sounds you can hear\n• 2 things you can smell\n• 1 slow breath out.\n\nWhat feels heaviest right now?",
-      suggestions: ["Guide a 2-min breathing exercise", "Give me a journaling prompt", "I feel a bit calmer"],
-    };
-  }
-  if (/sleep|tired|exhaust|insomnia/.test(low)) {
-    return {
-      reply:
-        `${pre}feeling drained makes everything feel heavier. Tonight, try jotting down tomorrow's top 2 worries on paper and doing 4 rounds of 4-7-8 breathing (inhale 4s, hold 7s, slow exhale 8s). Has your mind been racing at night?`,
-      suggestions: ["Guide 4-7-8 breathing", "Give me a journaling prompt"],
-    };
-  }
-  if (/sad|lonely|alone|cry|down|empty/.test(low)) {
+
+  if (/calmer|helped|better|worked|nice|relaxing/.test(low)) {
     return {
       reply:
-        `${pre}I am sorry things feel heavy right now. You don't have to force positivity—it's okay to take things one quiet step at a time. Want to share what happened, or try a gentle journaling prompt?`,
-      suggestions: ["Give me a journaling prompt", "I need to vent", "Help me feel grounded"],
+        "I'm really glad that eased things even a little bit. Small pauses like that teach your nervous system that it's safe to slow down.\n\n" +
+        "Would you like a gentle journaling prompt, or do you want to talk through what's next on your mind?",
+      suggestions: ["Give me a journaling prompt", "I want to talk about something else"],
+      action: "",
     };
   }
-  if (/angry|mad|frustrat|annoy/.test(low)) {
+
+  if (/\b(hi|hello|hey|good morning|good evening)\b/.test(low)) {
+    return {
+      reply: `${pre}hey there! I'm really glad you checked in today. How is your mind and energy feeling right now—calm, stretched thin, or somewhere in between?`,
+      suggestions: ["I feel anxious", "A bit overwhelmed lately", "I had a good day"],
+      action: "",
+    };
+  }
+
+  if (/breath|relax|calm|ground/.test(low)) {
     return {
       reply:
-        `${pre}frustration carries a lot of physical tension. Drop your shoulders, try 3 slow physiological sighs (two quick inhales, one long exhale), or step outside for a 5-minute walk. What sparked this today?`,
-      suggestions: ["I need to vent", "Guide a quick breathing reset"],
+        `${pre}let's slow everything down for 60 seconds. Tap Start on the guided breathing bubble below and let your shoulders drop on every exhale.\n\n` +
+        "Whenever you finish a few rounds, let me know what shifted for you.",
+      suggestions: ["That helped a little", "Give me a journaling prompt"],
+      action: "breathing",
     };
   }
-  if (/overwhelm|stud|exam|work|deadline/.test(low)) {
+
+  if (/anxious|anxiety|panic|nervous|worry|worried|scared|heart racing|overthink/.test(low)) {
+    const aboutPart = cue ? `especially around ${cue}, ` : "";
     return {
       reply:
-        `${pre}when tasks pile up, pick just ONE tiny 10-minute step and set a timer with zero pressure to finish everything. What is the single most urgent task right now?`,
-      suggestions: ["Help me pick one step", "Guide a 2-min breathing exercise"],
+        `${pre}when anxious thoughts start looping—${aboutPart}your body reacts as if everything must be solved this second. You're safe to pause.\n\n` +
+        "Try anchoring in the room with 5-4-3-2-1:\n" +
+        "• 5 things your eyes can rest on\n• 4 textures you can feel right now\n• 3 quiet sounds around you\n• 2 slow breaths in\n• 1 kind sentence to yourself.\n\n" +
+        "If you want, tell me the loudest thought in your head right now—we can untangle it together.",
+      suggestions: ["Guide a 1-min breathing exercise", "My mind keeps overthinking"],
+      action: "",
     };
   }
-  if (/relax|breath|calm|ground/.test(low)) {
+
+  if (/sleep|tired|exhaust|insomnia|fatigue|awake/.test(low)) {
     return {
       reply:
-        `${pre}let's do a gentle 2-minute Box Breathing reset:\n1. Inhale softly for 4s\n2. Hold for 4s\n3. Exhale slowly for 4s\n4. Rest for 4s (repeat 4 rounds).\n\nHow does your body feel after a couple of slow breaths?`,
-      suggestions: ["I feel a bit calmer", "Give me a journaling prompt"],
+        `${pre}running on low rest makes every emotion feel sharper. If your mind is still buzzing, try 'brain parking': write down the 2 things you don't want to forget tomorrow so your brain knows it can stop guarding them tonight.\n\n` +
+        "Would you like to try the guided breathing pace to help your body wind down?",
+      suggestions: ["Yes, start breathing guide", "Give me a journaling prompt"],
+      action: "",
     };
   }
-  if (/journal|prompt|write/.test(low)) {
+
+  if (/sad|lonely|alone|cry|down|empty|hurt|miss/.test(low)) {
+    const aboutPart = cue ? ` dealing with ${cue}` : "";
     return {
       reply:
-        "Try finishing one of these prompts:\n• Right now, the emotion taking up the most space in me is...\n• One thing out of my control that I can set down tonight is...\n• One small kindness I can offer myself today is...",
-      suggestions: ["Help me relax", "I feel a bit calmer"],
+        `${pre}I'm genuinely sorry things feel heavy${aboutPart}. You don't have to put on a brave face here—feeling sad or lonely often just means you've been carrying too much without enough support.\n\n` +
+        "Do you want to share what's hurting, or would a gentle journaling prompt feel easier right now?",
+      suggestions: ["I want to talk about it", "Give me a journaling prompt", "Help me breathe right now"],
+      action: "",
     };
   }
-  if (/good|great|happy|better|thank|grateful/.test(low)) {
+
+  if (/angry|mad|frustrat|annoy|irritat/.test(low)) {
     return {
       reply:
-        "I am really glad to hear that! Noticing brighter moments helps build resilience for harder days. What helped you feel better today?",
-      suggestions: ["Give me a reflection prompt", "Help me stay grounded"],
+        `${pre}frustration is often a sign that something important to you crossed a boundary or felt unfair. Before reacting, drop your shoulders and take two slow exhales.\n\n` +
+        "Want to vent openly about what sparked it?",
+      suggestions: ["Yes, let me vent", "Guide a 1-min breathing exercise"],
+      action: "",
     };
   }
+
+  if (/overwhelm|stud|exam|assignment|work|deadline|busy|pressure/.test(low) || cue) {
+    const topicLabel = cue || "everything piling up";
+    return {
+      reply:
+        `${pre}feeling squeezed by ${topicLabel} is exhausting because your brain tries to carry the whole week in one breath.\n\n` +
+        "Let's shrink it down: ignore the entire list for a moment and pick just ONE 10-minute micro-step—like opening one file or jotting 3 bullet points.\n\n" +
+        "What feels like the smallest doable step right now?",
+      suggestions: ["Help me pick one small step", "Guide a 1-min breathing exercise", "I just need to vent"],
+      action: "",
+    };
+  }
+
+  if (/journal|prompt|write|reflect|reframe/.test(low)) {
+    return {
+      reply:
+        "Here are 3 gentle prompts—answer whichever one speaks to you:\n\n" +
+        "1. 'Right now, my mind feels heaviest about...'\n" +
+        "2. 'If a close friend were in my shoes tonight, I would tell them...'\n" +
+        "3. 'One small thing I can release control over today is...'\n\n" +
+        "Write as little or as much as you want—I'm listening.",
+      suggestions: ["Guide a 1-min breathing exercise", "I feel a bit calmer"],
+      action: "",
+    };
+  }
+
   return {
     reply:
-      `${pre}thank you for sharing that with me. I am here to listen without judgment. Would you like to talk it through, try a breathing reset, or get a journaling prompt?`,
-    suggestions: ["I want to vent", "Guide a 2-min breathing exercise", "Give me a journaling prompt"],
+      `${pre}thank you for trusting me with how you're feeling—I'm listening closely without judgment.\n\n` +
+      "Tell me a little more about what's happening right now, or let me know if you want to try a 1-minute guided breathing reset together.",
+    suggestions: ["I want to tell you more", "Guide a 1-min breathing exercise", "Give me a journaling prompt"],
+    action: "",
   };
-}
-
-function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 export function initChat({ showToast }) {
@@ -135,25 +215,47 @@ export function initChat({ showToast }) {
   let latestMood = null;
   let latestStress = null;
   let isSending = false;
+  let activeStreamCancel = null;
   let lastFailedText = "";
+
+  // Breathing timer state
+  let breathInterval = null;
+  let breathRunning = false;
 
   const authGate = document.getElementById("chat-auth-gate");
   const workspace = document.getElementById("chat-workspace");
   const messagesEl = document.getElementById("chat-messages");
   const scrollBtn = document.getElementById("chat-scroll-btn");
   const typingEl = document.getElementById("chat-typing");
+  const typingLabelEl = document.getElementById("chat-typing-label");
+  const botStatusEl = document.getElementById("chat-bot-status");
   const contextPill = document.getElementById("chat-context-pill");
   const crisisBanner = document.getElementById("chat-crisis-banner");
   const quickRepliesEl = document.getElementById("quick-replies");
   const chatForm = document.getElementById("chat-form");
   const chatInput = document.getElementById("chat-input");
   const sendBtn = document.getElementById("chat-send-btn");
+  const stopBtn = document.getElementById("chat-stop-btn");
   const chatError = document.getElementById("chat-error");
   const clearBtn = document.getElementById("clear-chat-btn");
 
+  const breathWidget = document.getElementById("chat-breathing-widget");
+  const miniBreathOrb = document.getElementById("mini-breath-orb");
+  const breathPhaseLabel = document.getElementById("breath-phase-label");
+  const breathPhaseSub = document.getElementById("breath-phase-sub");
+  const breathToggleBtn = document.getElementById("breath-toggle-btn");
+  const breathCloseBtn = document.getElementById("breath-close-btn");
+
+  function setBotStatus(text, isBusy = false) {
+    if (botStatusEl) {
+      botStatusEl.textContent = text;
+      botStatusEl.classList.toggle("busy", isBusy);
+    }
+  }
+
   function isNearBottom() {
     return (
-      messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 90
+      messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 95
     );
   }
 
@@ -171,18 +273,77 @@ export function initChat({ showToast }) {
     scrollBtn.classList.toggle("hidden", isNearBottom());
   });
 
-  scrollBtn?.addEventListener("click", () => {
-    scrollToBottom(true);
+  scrollBtn?.addEventListener("click", () => scrollToBottom(true));
+
+  // Guided 4-4-4-4 Breathing Widget
+  function stopBreathingGuide() {
+    breathRunning = false;
+    if (breathInterval) {
+      clearInterval(breathInterval);
+      breathInterval = null;
+    }
+    miniBreathOrb?.classList.remove("inhale", "hold", "exhale");
+    if (breathToggleBtn) breathToggleBtn.textContent = "Start";
+    if (breathPhaseLabel) breathPhaseLabel.textContent = "4-4-4-4 Box Breathing";
+    if (breathPhaseSub) {
+      breathPhaseSub.textContent = "Tap Start to breathe slowly with MindSphere";
+    }
+  }
+
+  function startBreathingGuide() {
+    stopBreathingGuide();
+    breathRunning = true;
+    if (breathToggleBtn) breathToggleBtn.textContent = "Pause";
+
+    const phases = [
+      { name: "Inhale slowly...", cls: "inhale", sec: 4 },
+      { name: "Hold gently...", cls: "hold", sec: 4 },
+      { name: "Exhale softly...", cls: "exhale", sec: 4 },
+      { name: "Rest...", cls: "", sec: 4 },
+    ];
+    let pIdx = 0;
+    let remaining = phases[0].sec;
+
+    function updatePhaseUI() {
+      const p = phases[pIdx];
+      miniBreathOrb?.classList.remove("inhale", "hold", "exhale");
+      if (p.cls) miniBreathOrb?.classList.add(p.cls);
+      if (breathPhaseLabel) breathPhaseLabel.textContent = p.name;
+      if (breathPhaseSub) breathPhaseSub.textContent = `${remaining}s remaining`;
+    }
+
+    updatePhaseUI();
+    breathInterval = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        pIdx = (pIdx + 1) % phases.length;
+        remaining = phases[pIdx].sec;
+      }
+      updatePhaseUI();
+    }, 1000);
+  }
+
+  breathToggleBtn?.addEventListener("click", () => {
+    if (breathRunning) {
+      stopBreathingGuide();
+    } else {
+      startBreathingGuide();
+    }
   });
+
+  breathCloseBtn?.addEventListener("click", () => {
+    stopBreathingGuide();
+    breathWidget?.classList.add("hidden");
+  });
+
+  function showBreathingWidget() {
+    breathWidget?.classList.remove("hidden");
+  }
 
   function updateContextPill() {
     const parts = [];
-    if (latestMood) {
-      parts.push(`Mood: ${latestMood.emoji} ${latestMood.mood}`);
-    }
-    if (latestStress) {
-      parts.push(`Stress: ${latestStress.score}/40 (${latestStress.level})`);
-    }
+    if (latestMood) parts.push(`Mood: ${latestMood.emoji} ${latestMood.mood}`);
+    if (latestStress) parts.push(`Stress: ${latestStress.score}/40 (${latestStress.level})`);
     if (parts.length > 0) {
       contextPill.textContent = `Personalised with • ${parts.join(" • ")}`;
     } else {
@@ -222,12 +383,14 @@ export function initChat({ showToast }) {
     bubble.className = "chat-bubble";
 
     const textNode = document.createElement("span");
+    textNode.className = "chat-text";
     textNode.textContent = msg.text;
     bubble.appendChild(textNode);
 
     const timeEl = document.createElement("span");
     timeEl.className = "chat-time";
-    timeEl.textContent = formatTime(msg.createdAt || new Date().toISOString());
+    const stamp = formatTime(msg.createdAt || new Date().toISOString());
+    timeEl.textContent = msg.role === "user" ? `${stamp} ✓` : stamp;
     bubble.appendChild(timeEl);
 
     row.appendChild(bubble);
@@ -253,6 +416,49 @@ export function initChat({ showToast }) {
     scrollToBottom(true);
   }
 
+  /**
+   * Stream assistant reply chunk-by-chunk for natural, realistic pacing.
+   */
+  function streamAssistantReply(fullText, msgObj) {
+    return new Promise((resolve) => {
+      const tokens = fullText.match(/\S+\s*|\n+/g) || [fullText];
+      const row = createMessageRow({ ...msgObj, text: "" });
+      const textSpan = row.querySelector(".chat-text");
+      const bubble = row.querySelector(".chat-bubble");
+      bubble.classList.add("streaming");
+      messagesEl.appendChild(row);
+      scrollToBottom(true);
+
+      let index = 0;
+      let cancelled = false;
+
+      const timer = setInterval(() => {
+        if (cancelled) {
+          clearInterval(timer);
+          bubble.classList.remove("streaming");
+          resolve(textSpan.textContent);
+          return;
+        }
+        const chunkSize = tokens.length > 80 ? 2 : 1;
+        for (let c = 0; c < chunkSize && index < tokens.length; c++) {
+          textSpan.textContent += tokens[index++];
+        }
+        scrollToBottom(false);
+
+        if (index >= tokens.length) {
+          clearInterval(timer);
+          bubble.classList.remove("streaming");
+          activeStreamCancel = null;
+          resolve(fullText);
+        }
+      }, 24);
+
+      activeStreamCancel = () => {
+        cancelled = true;
+      };
+    });
+  }
+
   function showChatError(message, retryText = "") {
     chatError.innerHTML = "";
     const msgSpan = document.createElement("span");
@@ -266,9 +472,7 @@ export function initChat({ showToast }) {
       retryBtn.className = "btn btn-soft btn-sm";
       retryBtn.textContent = "Retry";
       retryBtn.addEventListener("click", () => {
-        if (lastFailedText) {
-          sendMessage(lastFailedText, { skipUserAppend: true });
-        }
+        if (lastFailedText) sendMessage(lastFailedText, { skipUserAppend: true });
       });
       chatError.appendChild(retryBtn);
     }
@@ -290,6 +494,13 @@ export function initChat({ showToast }) {
     }
   }
 
+  stopBtn?.addEventListener("click", () => {
+    if (activeStreamCancel) {
+      activeStreamCancel();
+      activeStreamCancel = null;
+    }
+  });
+
   async function sendMessage(rawText, options = {}) {
     const user = getCurrentUser();
     if (!user || isSending) return;
@@ -304,7 +515,9 @@ export function initChat({ showToast }) {
     lastFailedText = "";
     isSending = true;
     sendBtn.disabled = true;
-    sendBtn.textContent = "...";
+    sendBtn.classList.add("hidden");
+    stopBtn?.classList.remove("hidden");
+    setBotStatus("Thinking...", true);
 
     if (!options.skipUserAppend) {
       chatInput.value = "";
@@ -314,7 +527,6 @@ export function initChat({ showToast }) {
         crisisBanner.classList.remove("hidden");
       }
 
-      // Optimistic instant render so the UI responds with zero delay
       const optimisticUserMsg = {
         id: `temp_${Date.now()}`,
         userId: user.uid,
@@ -326,7 +538,7 @@ export function initChat({ showToast }) {
       renderMessages();
     }
 
-    // Show typing indicator immediately
+    if (typingLabelEl) typingLabelEl.textContent = "MindSphere is thinking...";
     typingEl.classList.remove("hidden");
     scrollToBottom(true);
 
@@ -335,7 +547,6 @@ export function initChat({ showToast }) {
       .map((m) => ({ role: m.role, text: m.text }));
 
     try {
-      // Persist user message if not already saved (handles retries cleanly) and invoke AI in parallel
       const lastMsg = messages[messages.length - 1];
       const needsUserSave = !options.skipUserAppend || lastMsg?.id?.startsWith("temp_");
       const saveUserPromise = needsUserSave
@@ -355,7 +566,7 @@ export function initChat({ showToast }) {
                   ),
                   error: null,
                 }),
-              450
+              550
             )
           )
         : supabase.functions.invoke(EDGE_FUNCTION_CHAT, {
@@ -376,9 +587,7 @@ export function initChat({ showToast }) {
       }
 
       const { data, error } = fnResult;
-      if (error) {
-        throw new Error(error.message || "Unable to reach MindSphere AI.");
-      }
+      if (error) throw new Error(error.message || "Unable to reach MindSphere AI.");
       if (!data?.reply) {
         throw new Error(data?.error || "MindSphere returned an empty response.");
       }
@@ -388,7 +597,9 @@ export function initChat({ showToast }) {
         crisisBanner.classList.remove("hidden");
       }
 
-      // Render assistant reply immediately, then save in background
+      typingEl.classList.add("hidden");
+      setBotStatus("Typing...", true);
+
       const optimisticReply = {
         id: `temp_reply_${Date.now()}`,
         userId: user.uid,
@@ -396,14 +607,20 @@ export function initChat({ showToast }) {
         text: replyText,
         createdAt: new Date().toISOString(),
       };
+
+      const finalDisplayed = await streamAssistantReply(replyText, optimisticReply);
+      optimisticReply.text = finalDisplayed || replyText;
       messages.push(optimisticReply);
-      renderMessages();
+
+      if (data.action === "breathing") {
+        showBreathingWidget();
+      }
 
       if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
         renderQuickReplies(data.suggestions);
       }
 
-      saveChatMessage(user.uid, { role: "assistant", text: replyText })
+      saveChatMessage(user.uid, { role: "assistant", text: optimisticReply.text })
         .then((saved) => {
           const rIdx = messages.findIndex((m) => m.id === optimisticReply.id);
           if (rIdx !== -1) messages[rIdx] = saved;
@@ -417,9 +634,12 @@ export function initChat({ showToast }) {
       );
     } finally {
       typingEl.classList.add("hidden");
+      activeStreamCancel = null;
       isSending = false;
       sendBtn.disabled = false;
-      sendBtn.textContent = "Send";
+      sendBtn.classList.remove("hidden");
+      stopBtn?.classList.add("hidden");
+      setBotStatus("Online", false);
       chatInput.focus();
     }
   }
@@ -451,6 +671,8 @@ export function initChat({ showToast }) {
       messages = [];
       crisisBanner.classList.add("hidden");
       chatError.classList.add("hidden");
+      stopBreathingGuide();
+      breathWidget?.classList.add("hidden");
       renderQuickReplies(DEFAULT_SUGGESTIONS);
       renderMessages();
       showToast("Chat history cleared.");
@@ -464,11 +686,13 @@ export function initChat({ showToast }) {
       authGate.classList.remove("hidden");
       workspace.classList.add("hidden");
       messages = [];
+      stopBreathingGuide();
       return;
     }
 
     authGate.classList.add("hidden");
     workspace.classList.remove("hidden");
+    setBotStatus("Online", false);
     renderQuickReplies(DEFAULT_SUGGESTIONS);
 
     await refreshUserContext(user.uid);

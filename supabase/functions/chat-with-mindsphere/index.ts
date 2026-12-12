@@ -9,11 +9,11 @@ const corsHeaders = {
 };
 
 const BASE_SYSTEM_PROMPT =
-  "You are MindSphere, a warm, empathetic, non-judgmental wellness companion. " +
-  "Listen actively, ask gentle follow-up questions, and suggest simple coping " +
-  "techniques such as breathing, grounding, journaling, and short walks. You are " +
-  "not a doctor and must not diagnose or prescribe. If the user mentions self-harm " +
-  "or suicide, respond with compassion and encourage them to contact a local " +
+  "You are MindSphere, a warm, empathetic, non-judgmental human-like wellness companion. " +
+  "Listen actively, reflect back specific feelings and details the user mentions, vary your phrasing naturally, " +
+  "ask one gentle follow-up question, and offer practical coping techniques such as breathing, grounding, " +
+  "journaling, and short walks when helpful. You are not a doctor and must not diagnose or prescribe. " +
+  "If the user mentions self-harm or suicide, respond with compassion and encourage them to contact a local " +
   "helpline or emergency services right away.";
 
 const CRISIS_REGEX =
@@ -26,12 +26,30 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-function buildSmartFallback(
+function detectTopicCue(text: string): string {
+  const cues: Array<[RegExp, string]> = [
+    [/exam|test|quiz|grade|marks|viva/i, "upcoming exams"],
+    [/assignment|project|deadline|homework|submission/i, "deadlines and workload"],
+    [/parent|mom|dad|family|home/i, "family expectations"],
+    [/friend|relationship|breakup|argument|fight/i, "someone you care about"],
+    [/overthink|racing thoughts|mind won't stop|can't stop thinking/i, "overthinking"],
+    [/lonely|left out|nobody understands|isolated/i, "feeling alone"],
+    [/sleep|insomnia|awake|night|tired|exhausted/i, "rest and sleep"],
+    [/presentation|stage|interview|public speaking/i, "speaking in front of others"],
+    [/future|career|job|placement/i, "uncertainty about the future"],
+  ];
+  for (const [re, label] of cues) {
+    if (re.test(text)) return label;
+  }
+  return "";
+}
+
+function buildRealisticFallback(
   userMessage: string,
   history: Array<{ role: string; text: string }>,
   latestMood: { mood: string; emoji: string; note?: string } | null,
   latestStress: { score: number; level: string } | null
-): { reply: string; suggestions: string[] } {
+): { reply: string; suggestions: string[]; action?: string } {
   const nl = String.fromCharCode(10);
   if (CRISIS_REGEX.test(userMessage)) {
     return {
@@ -52,176 +70,173 @@ function buildSmartFallback(
     };
   }
 
-  const contextBits: string[] = [];
-  if (latestMood) contextBits.push(`feeling ${latestMood.mood.toLowerCase()}`);
+  const prevAssistant =
+    [...history].reverse().find((m) => m.role === "assistant")?.text || "";
+  const seenBot = Boolean(prevAssistant);
+  const low = userMessage.toLowerCase().trim();
+  const cue = detectTopicCue(userMessage);
+
+  const ctxBits: string[] = [];
+  if (latestMood) ctxBits.push(`feeling ${latestMood.mood.toLowerCase()}`);
   if (latestStress) {
-    contextBits.push(
+    ctxBits.push(
       `a ${latestStress.level.toLowerCase()} stress score (${latestStress.score}/40)`
     );
   }
-  const hasPrevBot = history.some((m) => m.role === "assistant");
-  const contextLine =
-    !hasPrevBot && contextBits.length
-      ? `Keeping your recent check-in in mind (${contextBits.join(" and ")}), `
+  const pre =
+    !seenBot && ctxBits.length
+      ? `Keeping your recent check-in in mind (${ctxBits.join(" and ")}), `
       : "";
 
-  const low = userMessage.toLowerCase();
+  // Handle natural short multi-turn follow-ups based on previous bot turn
+  if (/^(yes|yeah|yep|sure|okay|ok|please|let's do it|i'd like that)\b/.test(low)) {
+    if (/breathing|breath|4-7-8|box/i.test(prevAssistant)) {
+      return {
+        reply:
+          "Let us take a slow minute together right here. Follow the calm breathing bubble below—inhale gently for 4 seconds, hold for 4, exhale for 4, and rest for 4. Take your time, and tell me how your chest and shoulders feel afterward.",
+        suggestions: ["That helped a little", "Still feeling tense", "Give me a journaling prompt"],
+        action: "breathing",
+      };
+    }
+    if (/talk|share|vent|heaviest|mind/i.test(prevAssistant)) {
+      return {
+        reply:
+          "I am right here—no rush and no filter needed. Put down whatever is swirling in your head, even if it comes out messy. What happened first?",
+        suggestions: ["It started with stress at college", "My mind keeps overthinking", "Help me calm down"],
+      };
+    }
+  }
+
+  if (/calmer|helped|better|worked|nice|relaxing/.test(low)) {
+    return {
+      reply:
+        "I am really glad that eased things even a little bit. Small pauses like that teach your nervous system that it is safe to slow down." +
+        nl +
+        nl +
+        "Would you like to save how you feel in your Mood Tracker, or talk through whatever is next on your mind?",
+      suggestions: ["Give me a gentle journaling prompt", "I want to talk about something else"],
+    };
+  }
 
   if (/\b(hi|hello|hey|good morning|good evening)\b/.test(low)) {
     return {
       reply:
-        `${contextLine}hello! I am glad you checked in today. How is your energy feeling right now, and is anything weighing on your mind?`,
-      suggestions: ["I feel anxious", "I had a good day", "Help me relax"],
+        `${pre}hey there! I am really glad you checked in. How is your mind and energy feeling right now—calm, stretched thin, or somewhere in between?`,
+      suggestions: ["I feel anxious", "A bit overwhelmed lately", "I had a good day"],
     };
   }
 
-  if (/anxious|anxiety|panic|nervous|worry|worried|scared/.test(low)) {
+  if (/breath|relax|calm|ground/.test(low)) {
     return {
       reply:
-        `${contextLine}it makes total sense that your body feels tense when anxious thoughts speed up. Let us slow things down for 30 seconds together.` +
+        `${pre}let us slow everything down for 60 seconds. Follow the guided breathing circle below—let your shoulders drop on every exhale.` +
         nl +
         nl +
-        "Try the 5-4-3-2-1 grounding check:" +
-        nl +
-        "• 5 things you can see around you" +
-        nl +
-        "• 4 things you can physically touch" +
-        nl +
-        "• 3 sounds you can hear" +
-        nl +
-        "• 2 things you can smell" +
-        nl +
-        "• 1 slow, deep exhale." +
-        nl +
-        nl +
-        "What thought or situation is triggering the most worry right now?",
-      suggestions: ["Guide a 2-min breathing exercise", "Give me a journaling prompt", "I feel a bit calmer"],
+        "Whenever you finish a few rounds, let me know what shifted for you.",
+      suggestions: ["That helped a little", "Try 5-4-3-2-1 grounding", "Give me a journaling prompt"],
+      action: "breathing",
     };
   }
 
-  if (/sleep|insomnia|tired|exhaust|fatigue|cant sleep|can't sleep/.test(low)) {
+  if (/anxious|anxiety|panic|nervous|worry|worried|scared|heart racing|overthink/.test(low)) {
+    const aboutPart = cue ? `especially around ${cue}, ` : "";
     return {
       reply:
-        `${contextLine}feeling drained makes everything feel twice as heavy. When your mind won't switch off at night, try a gentle wind-down:` +
+        `${pre}when anxious thoughts start looping—${aboutPart}your body reacts as if everything needs to be solved this second. You are safe to pause.` +
         nl +
         nl +
-        "1. Write tomorrow's top 2 worries or tasks on paper so your brain can let go." +
+        "Try anchoring in the room with 5-4-3-2-1:" +
         nl +
-        "2. Do 4 rounds of 4-7-8 breathing (inhale 4s, hold 7s, slow exhale 8s)." +
+        "• 5 things your eyes can rest on" +
         nl +
-        "3. Relax your shoulders and jaw intentionally." +
+        "• 4 textures you can feel right now" +
+        nl +
+        "• 3 quiet sounds around you" +
+        nl +
+        "• 2 slow breaths in through your nose" +
+        nl +
+        "• 1 kind sentence to yourself." +
         nl +
         nl +
-        "Has your mind been racing at night, or are you feeling physically worn out today?",
-      suggestions: ["Guide 4-7-8 breathing", "Help me clear my mind"],
+        "If you want, tell me the loudest thought in your head right now—we can untangle it together.",
+      suggestions: ["Guide a 1-min breathing exercise", "My mind keeps overthinking", "Help me reframe a worry"],
     };
   }
 
-  if (/sad|down|cry|hopeless|empty|lonely|alone|hurt/.test(low)) {
+  if (/sleep|tired|exhaust|insomnia|fatigue|awake/.test(low)) {
     return {
       reply:
-        `${contextLine}I am sorry things feel heavy right now. You do not have to force yourself to feel cheerful—it is okay to just be where you are.` +
+        `${pre}running on low rest makes every emotion feel sharper. If your mind is still buzzing, try a 2-minute 'brain parking' exercise: write down the 2 things you don't want to forget tomorrow so your brain knows it can stop guarding them tonight.` +
         nl +
         nl +
-        "Sometimes one tiny gentle action helps: drinking a warm glass of water, stepping near sunlight for 5 minutes, or texting someone you trust just to say hi." +
+        "Would you like to try a slow breathing pace to help your body wind down?",
+      suggestions: ["Yes, start breathing guide", "Give me a calming bedtime prompt"],
+    };
+  }
+
+  if (/sad|lonely|alone|cry|down|empty|hurt|miss/.test(low)) {
+    const aboutPart = cue ? ` dealing with ${cue}` : "";
+    return {
+      reply:
+        `${pre}I am genuinely sorry things feel heavy${aboutPart}. You do not have to put on a brave face here—sometimes feeling sad or lonely just means you have been carrying too much without enough support.` +
         nl +
         nl +
-        "Do you want to share what happened, or would you prefer a quiet distraction or journaling prompt?",
-      suggestions: ["Give me a journaling prompt", "Just listen for a minute", "Help me feel grounded"],
+        "If speaking feels hard, even picking one tiny comfort—a glass of water, opening a window, or texting one trusted person—counts. Do you want to talk about what is hurting, or would you prefer a gentle distraction?",
+      suggestions: ["I want to talk about it", "Give me a journaling prompt", "Help me breathe right now"],
     };
   }
 
   if (/angry|mad|frustrat|annoy|irritat/.test(low)) {
     return {
       reply:
-        `${contextLine}frustration carries a lot of physical heat and energy. Before responding to whatever triggered it, try letting a little steam out safely:` +
+        `${pre}frustration is often a sign that something important to you crossed a boundary or felt unfair. Before reacting, give that energy a quick physical outlet—unclench your jaw, drop your shoulders, and take two long exhales.` +
         nl +
         nl +
-        "• Unclench your hands and drop your shoulders." +
-        nl +
-        "• Take 3 long physiological sighs (two quick inhales through your nose, one long exhale)." +
-        nl +
-        "• A brisk 5-minute walk can reset your nervous system fast." +
-        nl +
-        nl +
-        "What sparked this frustration today?",
-      suggestions: ["I need to vent", "Guide a quick breathing reset"],
+        "Want to vent openly about what triggered it?",
+      suggestions: ["Yes, let me vent", "Guide a 1-min breathing exercise"],
     };
   }
 
-  if (/overwhelm|stud|exam|assignment|work|deadline|busy|pressure/.test(low)) {
+  if (/overwhelm|stud|exam|assignment|work|deadline|busy|pressure/.test(low) || cue) {
+    const topicLabel = cue || "everything piling up";
     return {
       reply:
-        `${contextLine}when deadlines or studies pile up, your brain treats everything like an emergency at once.` +
+        `${pre}feeling squeezed by ${topicLabel} is exhausting because your brain tries to carry the whole week in one breath.` +
         nl +
         nl +
-        "Let us shrink the mountain into one small pebble:" +
-        nl +
-        "1. Pick ONE tiny 10-minute task—just opening the notes or writing an outline." +
-        nl +
-        "2. Set a timer for 10 minutes with zero pressure to finish everything." +
-        nl +
-        "3. Take a 3-minute stretch break afterward." +
+        "Let us shrink it down: ignore the entire list for a moment and pick just ONE 10-minute micro-step you could do next—even if it is just opening a file or outlining 3 bullet points." +
         nl +
         nl +
-        "What is the single most urgent thing on your plate right now?",
-      suggestions: ["Help me pick one step", "Guide a 2-min breathing exercise"],
+        "What feels like the smallest doable step right now?",
+      suggestions: ["Help me pick one small step", "Guide a 1-min breathing exercise", "I just need to vent"],
     };
   }
 
-  if (/relax|breath|calm|ground|meditat/.test(low)) {
+  if (/journal|prompt|write|reflect|reframe/.test(low)) {
     return {
       reply:
-        `${contextLine}let us do a 2-minute Box Breathing reset together:` +
+        "Here are 3 gentle prompts—answer whichever one speaks to you:" +
         nl +
         nl +
-        "1. Inhale softly through your nose for 4 seconds." +
+        "1. 'Right now, my mind feels heaviest about...'" +
         nl +
-        "2. Hold gently for 4 seconds." +
+        "2. 'If a close friend were in my shoes tonight, I would tell them...'" +
         nl +
-        "3. Exhale slowly through your mouth for 4 seconds." +
-        nl +
-        "4. Pause for 4 seconds, and repeat 4 times." +
+        "3. 'One small thing I can release control over today is...'" +
         nl +
         nl +
-        "Notice your shoulders dropping on each exhale. How are you feeling after a couple of breaths?",
-      suggestions: ["I feel a bit calmer", "Give me a journaling prompt"],
-    };
-  }
-
-  if (/journal|prompt|write|reflect/.test(low)) {
-    return {
-      reply:
-        "Here are 3 gentle journaling prompts—pick whichever feels easiest:" +
-        nl +
-        nl +
-        "• Right now, the emotion taking up the most space in me is..." +
-        nl +
-        "• One thing out of my control that I can set down for tonight is..." +
-        nl +
-        "• One small kindness I can offer myself today is..." +
-        nl +
-        nl +
-        "Feel free to reply with your thoughts on any one of these if you want to talk it through.",
-      suggestions: ["Help me relax", "I feel a bit calmer"],
-    };
-  }
-
-  if (/good|great|happy|better|calmer|grateful|thank/.test(low)) {
-    return {
-      reply:
-        "I am really glad to hear that! Taking a moment to notice calmer or brighter feelings helps your mind remember them on harder days too. What helped you feel a bit better today?",
-      suggestions: ["Log this in Mood Tracker", "Give me a reflection prompt"],
+        "Write as little or as much as you want—I am listening.",
+      suggestions: ["Guide a 1-min breathing exercise", "I feel a bit calmer"],
     };
   }
 
   return {
     reply:
-      `${contextLine}thank you for trusting me with how you are feeling. I am listening without any judgment.` +
+      `${pre}thank you for sharing that with me—I am listening closely without judgment.` +
       nl +
       nl +
-      "Would it help most right now to talk through what is on your mind, try a 2-minute breathing exercise, or get a gentle journaling prompt?",
-    suggestions: ["I want to vent", "Guide a 2-min breathing exercise", "Give me a journaling prompt"],
+      "Tell me a little more about what is on your mind right now, or let me know if you want to try a 1-minute guided breathing reset together.",
+    suggestions: ["I want to tell you more", "Guide a 1-min breathing exercise", "Give me a journaling prompt"],
   };
 }
 
@@ -307,6 +322,7 @@ Deno.serve(async (req: Request) => {
     let reply = "";
     let provider = "fallback";
     let suggestions: string[] = [];
+    let action = "";
 
     if (geminiKey) {
       const contents = [];
@@ -331,9 +347,9 @@ Deno.serve(async (req: Request) => {
             systemInstruction: { parts: [{ text: systemInstruction }] },
             contents,
             generationConfig: {
-              temperature: 0.75,
+              temperature: 0.78,
               topP: 0.9,
-              maxOutputTokens: 500,
+              maxOutputTokens: 520,
             },
           }),
         }
@@ -343,6 +359,9 @@ Deno.serve(async (req: Request) => {
       const data = await resp.json();
       reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
       provider = "gemini";
+      if (/breath|inhale|exhale/i.test(reply)) {
+        action = "breathing";
+      }
     } else if (claudeKey) {
       const messages = [];
       for (const msg of history.slice(-10)) {
@@ -363,7 +382,7 @@ Deno.serve(async (req: Request) => {
         },
         body: JSON.stringify({
           model: "claude-3-5-haiku-latest",
-          max_tokens: 500,
+          max_tokens: 520,
           system: systemInstruction,
           messages,
         }),
@@ -373,18 +392,23 @@ Deno.serve(async (req: Request) => {
       const data = await resp.json();
       reply = data?.content?.[0]?.text?.trim() || "";
       provider = "claude";
+      if (/breath|inhale|exhale/i.test(reply)) {
+        action = "breathing";
+      }
     }
 
     if (!reply) {
-      const fb = buildSmartFallback(cleanMessage, history, latestMood, latestStress);
+      const fb = buildRealisticFallback(cleanMessage, history, latestMood, latestStress);
       reply = fb.reply;
       suggestions = fb.suggestions;
+      action = fb.action || "";
     }
 
     return jsonResponse({
       reply,
       provider,
       suggestions,
+      action,
       contextUsed: contextParts.length > 0,
     });
   } catch (err) {

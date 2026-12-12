@@ -9,6 +9,7 @@ import { initAuth, onUserChanged, getCurrentUser, isAuthResolved } from "./auth.
 import { initStressCheck } from "./stress.js";
 import { initMoodTracker } from "./mood.js";
 import { initChat } from "./chat.js";
+import { init3DScene } from "./scene3d.js";
 
 const THEME_STORAGE_KEY = "mindsphere_theme";
 const VALID_VIEWS = ["login", "home", "stress", "mood", "chat", "about"];
@@ -144,6 +145,8 @@ function initNavigation(onViewActivated) {
 // Bootstrap Application
 document.addEventListener("DOMContentLoaded", () => {
   let navController = null;
+
+  init3DScene();
 
   initAuth({
     showToast,

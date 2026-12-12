@@ -1,17 +1,18 @@
 /**
  * MindSphere AI — Main Application Entry Point
  *
- * Coordinates SPA view navigation, light/dark theme switching,
- * toast notifications, mobile menu, and Supabase-backed feature modules.
+ * Coordinates SPA view navigation (starting at Login page when signed out),
+ * light/dark theme switching, toast notifications, mobile menu, and modules.
  */
 
-import { initAuth, onUserChanged, getCurrentUser } from "./auth.js";
+import { initAuth, onUserChanged, getCurrentUser, isAuthResolved } from "./auth.js";
 import { initStressCheck } from "./stress.js";
 import { initMoodTracker } from "./mood.js";
 import { initChat } from "./chat.js";
 
 const THEME_STORAGE_KEY = "mindsphere_theme";
-const VALID_VIEWS = ["home", "stress", "mood", "chat", "about"];
+const VALID_VIEWS = ["login", "home", "stress", "mood", "chat", "about"];
+const PUBLIC_VIEWS = ["login", "about"];
 
 function showToast(message, type = "success") {
   const container = document.getElementById("toast-container");
@@ -58,6 +59,7 @@ function initNavigation(onViewActivated) {
   const navLinks = document.querySelectorAll("[data-nav]");
   const navMenu = document.getElementById("nav-menu");
   const mobileToggle = document.getElementById("mobile-menu-toggle");
+  let activeView = "login";
 
   function closeMobileMenu() {
     navMenu.classList.remove("open");
@@ -70,7 +72,19 @@ function initNavigation(onViewActivated) {
   });
 
   function navigateTo(viewName, updateHash = true) {
-    const target = VALID_VIEWS.includes(viewName) ? viewName : "home";
+    const user = getCurrentUser();
+    let target = VALID_VIEWS.includes(viewName) ? viewName : user ? "home" : "login";
+
+    // Gate private views behind the first Login page when signed out
+    if (isAuthResolved() && !user && !PUBLIC_VIEWS.includes(target)) {
+      target = "login";
+    }
+    // Redirect away from login page if already authenticated
+    if (user && target === "login") {
+      target = "home";
+    }
+
+    activeView = target;
 
     VALID_VIEWS.forEach((v) => {
       const section = document.getElementById(`view-${v}`);
@@ -121,15 +135,20 @@ function initNavigation(onViewActivated) {
     navigateTo(hashView, false);
   });
 
-  const initialHash = window.location.hash.replace("#", "");
-  navigateTo(initialHash || "home", false);
-
-  return { navigateTo };
+  return {
+    navigateTo,
+    getActiveView: () => activeView,
+  };
 }
 
 // Bootstrap Application
 document.addEventListener("DOMContentLoaded", () => {
-  initAuth({ showToast });
+  let navController = null;
+
+  initAuth({
+    showToast,
+    onNavigateToLogin: () => navController?.navigateTo("login"),
+  });
 
   const moodModule = initMoodTracker({ showToast });
   const chatModule = initChat({ showToast });
@@ -148,7 +167,7 @@ document.addEventListener("DOMContentLoaded", () => {
     moodModule.refreshThemeCharts();
   });
 
-  initNavigation((view) => {
+  navController = initNavigation((view) => {
     const user = getCurrentUser();
     if (view === "mood" && user) {
       moodModule.loadData(user);
@@ -161,5 +180,17 @@ document.addEventListener("DOMContentLoaded", () => {
     stressModule.updateAuthNotice(user);
     moodModule.loadData(user);
     chatModule.loadChat(user);
+
+    const hashView = window.location.hash.replace("#", "");
+    if (user) {
+      const target =
+        hashView && hashView !== "login" && VALID_VIEWS.includes(hashView)
+          ? hashView
+          : "home";
+      navController.navigateTo(target);
+    } else {
+      const target = hashView === "about" ? "about" : "login";
+      navController.navigateTo(target);
+    }
   });
 });

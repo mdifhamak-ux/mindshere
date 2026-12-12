@@ -1684,59 +1684,206 @@ textarea {
   }
 }
 
-/* ---------- 5. About Us ---------- */
-.about-story-card {
-  max-width: 840px;
-  margin: 0 auto;
-  font-size: 1.03rem;
-}
-
-.about-story-card p:last-child {
-  margin-bottom: 0;
-}
-
-.team-grid {
+/* ---------- 0. First Login Page ---------- */
+.login-page-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 18px;
+  gap: 28px;
+  align-items: center;
+  max-width: 980px;
+  margin: 8px auto 0;
 }
 
-.team-card {
+.login-hero-panel {
   text-align: center;
-  padding: 26px 20px;
+  padding: 8px 6px;
 }
 
-.team-avatar {
-  width: 60px;
-  height: 60px;
+.login-brand-badge {
+  margin: 0 auto 16px;
+}
+
+.login-hero-title {
+  font-size: clamp(1.85rem, 4vw, 2.75rem);
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+
+.login-hero-subtitle {
+  color: var(--text-muted);
+  font-size: 1.02rem;
+  max-width: 480px;
+  margin: 0 auto 20px;
+}
+
+.login-highlights {
+  list-style: none;
+  padding: 0;
+  margin: 0 auto;
+  max-width: 400px;
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+
+.login-highlights li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.login-highlights li span {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  margin: 0 auto 14px;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  color: #fff;
+  background: var(--pastel-mint);
+  color: var(--pastel-mint-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 450px;
+  margin: 0 auto;
+  padding: 28px 24px;
+}
+
+.login-about-link {
+  text-align: center;
+  margin: 18px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+/* ---------- 5. About Us (Centered Showcase Card) ---------- */
+.about-showcase-card {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 36px 26px;
+  text-align: center;
+}
+
+.about-brand-badge {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent-secondary), var(--accent-primary));
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  font-size: 1.15rem;
+  box-shadow: 0 10px 24px rgba(122, 104, 194, 0.28);
 }
 
-.team-card h3 {
-  font-size: 1.12rem;
-  margin-bottom: 4px;
+.about-main-title {
+  font-size: clamp(1.75rem, 3.6vw, 2.25rem);
+  margin-bottom: 18px;
+  letter-spacing: -0.02em;
 }
 
-.team-school {
-  font-weight: 700;
-  color: var(--accent-primary);
-  margin-bottom: 4px;
-  font-size: 0.92rem;
-}
-
-.team-college {
+.about-lead-text {
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: 1.01rem;
+  line-height: 1.72;
+  margin-bottom: 28px;
+}
+
+.about-college-block {
+  padding-top: 8px;
+  margin-bottom: 28px;
+}
+
+.about-section-icon {
+  color: var(--accent-secondary);
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.about-idt-label {
+  color: var(--text-muted);
+  font-size: 0.98rem;
+  margin-bottom: 10px;
+}
+
+.about-college-name {
+  font-size: clamp(1.06rem, 2.4vw, 1.24rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.about-collab-text {
+  color: var(--text-muted);
+  font-size: 0.96rem;
+  line-height: 1.65;
+  margin-bottom: 0;
+}
+
+.about-team-block {
+  margin-bottom: 28px;
+}
+
+.about-team-heading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: var(--accent-secondary);
+}
+
+.about-team-heading h2 {
+  font-size: 1.32rem;
   margin: 0;
+}
+
+.about-team-stack {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.about-member-pill {
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 15px 18px;
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--text-main);
+  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.about-member-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-secondary);
+  background: var(--pastel-lavender);
+}
+
+.about-goal-text {
+  color: var(--text-muted);
+  font-size: 0.98rem;
+  line-height: 1.7;
+  margin-bottom: 0;
+}
+
+.about-back-wrap {
+  margin-top: 24px;
 }
 
 /* ---------- 6. Footer ---------- */
@@ -1955,6 +2102,27 @@ textarea {
   .hero-card {
     grid-template-columns: 1.35fr 0.85fr;
     padding: 48px 44px;
+  }
+
+  .login-page-grid {
+    grid-template-columns: 1.1fr 0.95fr;
+    gap: 40px;
+    margin-top: 20px;
+  }
+
+  .login-hero-panel {
+    text-align: left;
+    padding: 0;
+  }
+
+  .login-brand-badge,
+  .login-hero-subtitle,
+  .login-highlights {
+    margin-left: 0;
+  }
+
+  .about-showcase-card {
+    padding: 44px 40px;
   }
 
   .features-grid {

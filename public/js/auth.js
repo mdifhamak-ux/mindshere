@@ -1,11 +1,11 @@
 /**
  * MindSphere AI — Supabase Authentication + Guest Mode Module
  *
- * Supports:
+ * Powers the dedicated First Login Page (#view-login) and navbar session UI:
  *  - Email/Password Login & Sign-Up
  *  - Google OAuth Sign-In
- *  - Guest Mode (uses Supabase Anonymous Auth when enabled, with seamless
- *    browser-private Guest Session fallback so guests can use all features immediately)
+ *  - Guest Mode (Supabase Anonymous Auth when enabled, with browser-private
+ *    Guest Session fallback so guests can use all features immediately)
  *  - Password Reset, Logout, form validation, and friendly error messages
  */
 
@@ -15,6 +15,7 @@ import { upsertUserProfile } from "./storage.js";
 const LOCAL_GUEST_KEY = "mindsphere_local_guest_v1";
 
 let currentUser = null;
+let authResolved = false;
 let authMode = "login"; // "login" | "signup"
 const authListeners = new Set();
 
@@ -66,6 +67,7 @@ function createLocalGuest() {
 }
 
 function notifyListeners(userLike) {
+  authResolved = true;
   currentUser = normalizeUser(userLike);
   authListeners.forEach((cb) => cb(currentUser));
 }
@@ -74,9 +76,15 @@ export function getCurrentUser() {
   return currentUser;
 }
 
+export function isAuthResolved() {
+  return authResolved;
+}
+
 export function onUserChanged(callback) {
   authListeners.add(callback);
-  callback(currentUser);
+  if (authResolved) {
+    callback(currentUser);
+  }
   return () => authListeners.delete(callback);
 }
 
@@ -110,9 +118,7 @@ function validateEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-export function initAuth({ showToast }) {
-  const modal = document.getElementById("auth-modal");
-  const modalCloseBtn = document.getElementById("auth-modal-close");
+export function initAuth({ showToast, onNavigateToLogin }) {
   const authNavBtn = document.getElementById("auth-nav-btn");
   const userPill = document.getElementById("user-pill");
   const userAvatar = document.getElementById("user-avatar");
@@ -166,7 +172,7 @@ export function initAuth({ showToast }) {
     signupNameGroup.classList.toggle("hidden", !isSignup);
     modalTitle.textContent = isSignup
       ? "Create your MindSphere account"
-      : "Welcome back to MindSphere AI";
+      : "Welcome to MindSphere AI";
     modalSubtitle.textContent = isSignup
       ? "Your stress checks, moods, and chats stay private to you."
       : "Sign in to keep your wellness data private and synced.";
@@ -175,18 +181,16 @@ export function initAuth({ showToast }) {
     forgotBtn.classList.toggle("hidden", isSignup);
   }
 
-  function openModal(mode = "login") {
-    setAuthMode(mode);
-    modal.classList.remove("hidden");
-    setTimeout(() => (mode === "signup" ? nameInput : emailInput).focus(), 50);
-  }
-
-  function closeModal() {
-    modal.classList.add("hidden");
-    clearMessages();
-  }
-
   function updateNavbarAuthUI(user) {
+    const isSignedIn = Boolean(user);
+
+    document.querySelectorAll(".auth-only-nav").forEach((el) => {
+      el.classList.toggle("hidden", !isSignedIn);
+    });
+    document.querySelectorAll(".guest-only-nav").forEach((el) => {
+      el.classList.toggle("hidden", isSignedIn);
+    });
+
     if (user) {
       const label = user.isGuest
         ? "Guest"
@@ -194,17 +198,14 @@ export function initAuth({ showToast }) {
       userDisplayName.textContent = label;
       userAvatar.textContent = label.charAt(0).toUpperCase();
       userPill.classList.remove("hidden");
-      userPill.title = user.isGuest
-        ? "Signed in as Guest — click Login to use an account"
-        : label;
+      userPill.title = user.isGuest ? "Signed in as Guest" : label;
       authNavBtn.textContent = "Logout";
+      authNavBtn.classList.remove("hidden");
       authNavBtn.classList.remove("btn-primary");
       authNavBtn.classList.add("btn-ghost");
     } else {
       userPill.classList.add("hidden");
-      authNavBtn.textContent = "Login";
-      authNavBtn.classList.add("btn-primary");
-      authNavBtn.classList.remove("btn-ghost");
+      authNavBtn.classList.add("hidden");
     }
   }
 
@@ -222,22 +223,18 @@ export function initAuth({ showToast }) {
       if (!error && data?.user) {
         const normalized = normalizeUser(data.user);
         await upsertUserProfile(normalized);
-        closeModal();
         showToast("Continuing in Guest Mode!");
         return;
       }
 
-      // Fallback when Supabase Anonymous Sign-Ins is disabled in dashboard
       const localGuest = createLocalGuest();
       await upsertUserProfile(localGuest);
       notifyListeners(localGuest);
-      closeModal();
       showToast("Continuing in Guest Mode (saved privately in this browser).");
     } catch {
       const localGuest = createLocalGuest();
       await upsertUserProfile(localGuest);
       notifyListeners(localGuest);
-      closeModal();
       showToast("Continuing in Guest Mode (saved privately in this browser).");
     } finally {
       if (guestBtn) {
@@ -248,18 +245,13 @@ export function initAuth({ showToast }) {
 
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabSignup.addEventListener("click", () => setAuthMode("signup"));
-  modalCloseBtn.addEventListener("click", closeModal);
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) closeModal();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal.classList.contains("hidden")) {
-      closeModal();
-    }
-  });
 
   document.querySelectorAll(".auth-trigger-btn").forEach((btn) => {
-    btn.addEventListener("click", () => openModal("login"));
+    btn.addEventListener("click", () => {
+      onNavigateToLogin?.();
+      setAuthMode("login");
+      setTimeout(() => emailInput.focus(), 60);
+    });
   });
 
   document.querySelectorAll(".guest-trigger-btn").forEach((btn) => {
@@ -269,21 +261,22 @@ export function initAuth({ showToast }) {
   guestBtn?.addEventListener("click", loginAsGuest);
 
   authNavBtn.addEventListener("click", async () => {
-    if (currentUser) {
-      try {
-        const wasLocalGuest = Boolean(currentUser.isLocalGuest);
-        localStorage.removeItem(LOCAL_GUEST_KEY);
-        if (!wasLocalGuest) {
-          const { error } = await supabase.auth.signOut();
-          if (error) throw error;
-        }
-        notifyListeners(null);
-        showToast("You have been logged out safely.");
-      } catch (err) {
-        showToast(friendlyAuthError(err), "error");
+    if (!currentUser) {
+      onNavigateToLogin?.();
+      return;
+    }
+
+    try {
+      const wasLocalGuest = Boolean(currentUser.isLocalGuest);
+      localStorage.removeItem(LOCAL_GUEST_KEY);
+      if (!wasLocalGuest) {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
       }
-    } else {
-      openModal("login");
+      notifyListeners(null);
+      showToast("You have been logged out safely.");
+    } catch (err) {
+      showToast(friendlyAuthError(err), "error");
     }
   });
 
@@ -331,7 +324,6 @@ export function initAuth({ showToast }) {
           localStorage.removeItem(LOCAL_GUEST_KEY);
           const normalized = normalizeUser(data.user);
           await upsertUserProfile(normalized);
-          closeModal();
           authForm.reset();
           showToast(`Welcome to MindSphere AI, ${name}!`);
         }
@@ -346,7 +338,6 @@ export function initAuth({ showToast }) {
         if (data?.user) {
           await upsertUserProfile(normalizeUser(data.user));
         }
-        closeModal();
         authForm.reset();
         showToast("Welcome back!");
       }
@@ -423,13 +414,14 @@ export function initAuth({ showToast }) {
       localStorage.removeItem(LOCAL_GUEST_KEY);
       await upsertUserProfile(normalizeUser(sbUser));
       notifyListeners(sbUser);
-    } else {
+    } else if (authResolved) {
       const savedGuest = getSavedLocalGuest();
       notifyListeners(savedGuest || null);
     }
   });
 
   onUserChanged(updateNavbarAuthUI);
+  setAuthMode("login");
 
-  return { openModal, loginAsGuest };
+  return { loginAsGuest };
 }

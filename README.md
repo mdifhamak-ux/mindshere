@@ -5,7 +5,7 @@
 MindSphere AI is a calm, responsive, single-page mental wellness web application designed to help users measure their stress level using the scientific PSS-10 questionnaire, track daily moods with visual trends, and talk anytime with a warm, empathetic AI companion.
 
 Developed as an **IDT (Interdisciplinary Design Thinking)** project by first-semester students of **AGMR College of Engineering and Technology**:
-**Mohammed Ifham**, **Nikita**, **Suma**, and **Aditya Gouda**.
+**Mohammed Ifham**, **Nikita**, **Suma**, **Aditya Gouda**, **Anirudh**, and **Garikimukku Paul**.
 
 ---
 

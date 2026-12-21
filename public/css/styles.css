@@ -1296,9 +1296,14 @@ textarea {
 /* Charts */
 .charts-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 22px;
+}
+
+.chart-card {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .chart-header,
@@ -1346,6 +1351,9 @@ textarea {
 .chart-canvas-wrap {
   position: relative;
   height: 260px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .chart-empty {
@@ -2371,7 +2379,7 @@ textarea {
   }
 
   .charts-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .team-grid {
